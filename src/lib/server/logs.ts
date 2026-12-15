@@ -1,6 +1,7 @@
-import { APP_URL } from '$env/static/private';
+import { APP_URL } from '$app/env/private';
+import type { RequestEvent } from '@sveltejs/kit';
 
-export async function log(statusCode: number, event) {
+export async function log(statusCode: number, event: RequestEvent) {
 	try {
 		let level = 'info';
 		if (statusCode >= 400) {
@@ -22,7 +23,7 @@ export async function log(statusCode: number, event) {
 			trackEvents = await parseTrack(event?.locals?.track);
 		}
 
-		let referer = event.request.headers.get('referer');
+		let referer: string | null | undefined = event.request.headers.get('referer');
 		if (referer) {
 			const refererUrl = await new URL(referer);
 			const refererHostname = refererUrl.hostname;
@@ -37,9 +38,9 @@ export async function log(statusCode: number, event) {
 			method: event.request.method,
 			path: event.url.pathname,
 			status: statusCode,
-			timeInMs: Date.now() - event?.locals?.startTimer,
+			timeInMs: event?.locals?.startTimer ? Date.now() - event.locals.startTimer : undefined,
 			user: event?.locals?.user?.email,
-			userId: event?.locals?.user?.userId,
+			userId: event?.locals?.user?.id,
 			referer: referer,
 			error: error,
 			errorId: errorId,

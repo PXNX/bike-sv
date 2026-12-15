@@ -14,6 +14,12 @@ declare global {
 				id: string;
 				expiresAt: Date;
 			} | null;
+			error?: string;
+			errorStackTrace?: string;
+			errorId?: string;
+			startTimer?: number;
+			message?: unknown;
+			track?: unknown;
 		}
 	}
 }

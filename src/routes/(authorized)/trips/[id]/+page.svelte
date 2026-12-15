@@ -1,7 +1,7 @@
 <!-- src/routes/trips/[id]/+page.svelte -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { parseGPX, type TrackPoint } from '$lib/utils/gpx';
 	import {
@@ -39,7 +39,7 @@
 
 	let tripStartDateTime = $derived(new Date(data.trip.startTime));
 	let tripEndTime = $derived(segments.length > 0 ? segments[segments.length - 1].endTime : null);
-	let shareUrl = $derived(`${$page.url.origin}/trips/${data.trip.id}`);
+	let shareUrl = $derived(`${page.url.origin}/trips/${data.trip.id}`);
 
 	async function loadTripData() {
 		loading = true;

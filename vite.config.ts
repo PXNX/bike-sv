@@ -1,52 +1,32 @@
-import { paraglideVitePlugin } from '@inlang/paraglide-js'
+import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import tailwindcss from '@tailwindcss/vite';
-import { sveltekit } from '@sveltejs/kit/vite';
+import { withPwa } from '@vite-pwa/sveltekit';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import adapter from '@sveltejs/adapter-vercel';
 import { defineConfig } from 'vite';
 import Icons from 'unplugin-icons/vite';
-import { SvelteKitPWA } from '@vite-pwa/sveltekit';
 
 export default defineConfig({
-	plugins: [paraglideVitePlugin({ project: './project.inlang', outdir: './src/paraglide' }),
-		sveltekit(),
+	plugins: [
+		paraglideVitePlugin({ project: './project.inlang', outdir: './src/paraglide' }),
+		// Includes the SvelteKit plugin; the first argument is the former svelte.config.js,
+		// the second one takes the PWA options.
+		withPwa({
+			preprocess: [vitePreprocess()],
+			adapter: adapter(),
+			alias: {
+				$lib: 'src/lib'
+			}
+		}),
 		tailwindcss(),
 		Icons({
 			compiler: 'svelte',
 			autoInstall: true,
 			// Configure for separate files
-
 			iconCustomizer(collection, icon, props) {
 				props.mode = 'url';
 			}
-		}),
-		SvelteKitPWA()
-		/*{
-			strategies: 'injectManifest',
-			srcDir: 'src',
-			filename: 'service-worker.js',
-			manifest: {
-				name: 'Viz.rs',
-				short_name: 'Viz.rs',
-				theme_color: '#ff3e00',
-				icons: [
-					{
-						src: 'favicon.png',
-						sizes: '16x16',
-						type: 'image/png'
-					},
-					{
-						src: 'favicon.png',
-						sizes: '32x32',
-						type: 'image/png'
-					},
-					{
-						src: 'favicon.png',
-						sizes: '48x48',
-						type: 'image/png'
-					}
-				]
-			}
-			// other pwa options 
-		} */
+		})
 	],
 
 	server: {
