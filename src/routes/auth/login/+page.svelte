@@ -1,40 +1,37 @@
-<!-- src/routes/auth/login/+page.svelte -->
 <script lang="ts">
 	import { page } from '$app/state';
-
-	import FluentEmojiStation from '~icons/fluent-emoji/station';
+	import IconBike from '~icons/fluent/vehicle-bicycle-20-regular';
 	import LogosGoogleIcon from '~icons/logos/google-icon';
 </script>
 
 <svelte:head>
-	<title>Login - Train Station Search</title>
-	<meta name="description" content="Login to access Train Station Search features" />
+	<title>Sign in | Bike Trip Weather Analyzer</title>
+	<meta name="description" content="Sign in to save and share your bike trips" />
 </svelte:head>
 
-<!-- Header -->
-<header class="mb-10 text-center">
-	<div class="mb-4 flex justify-center">
-		<FluentEmojiStation class="h-16 w-16" />
-	</div>
-	<h1 class="text-3xl font-bold text-white">Train Station Search</h1>
-	<p class="mt-2 text-lg text-white/70">Sign in to continue</p>
-</header>
+<div class="mx-auto w-full max-w-md px-6 py-16">
+	<header class="mb-10 text-center">
+		<div class="bg-primary/10 mb-4 inline-flex rounded-2xl p-4">
+			<IconBike class="text-primary size-12" />
+		</div>
+		<h1 class="text-3xl font-bold">Bike Trip Weather</h1>
+		<p class="mt-2 text-lg opacity-70">Sign in to save and share your trips</p>
+	</header>
 
-<!-- Login Card -->
-<div class="mx-auto max-w-md">
-	<div class="card border border-white/30 bg-white/10 backdrop-blur-md">
-		<div class="card-body items-center justify-center gap-6 p-8 md:p-10">
+	<div class="card bg-base-100 border-base-300 border">
+		<div class="card-body items-center gap-6 p-8">
 			<a
-				class="btn border-[#e5e5e5] bg-white text-black"
+				class="btn w-full border-[#e5e5e5] bg-white text-black hover:bg-gray-100"
 				href={`/auth/login/google?next=${encodeURIComponent(page.url.searchParams.get('next') || '/')}`}
 			>
-				<LogosGoogleIcon class="size-6" />
+				<LogosGoogleIcon class="size-5" />
 				Continue with Google
 			</a>
 
-			<div class="mt-4 text-center text-sm text-white/60">
-				By signing in, you agree to our terms of service
-			</div>
+			<p class="text-center text-xs opacity-60">
+				By signing in you agree to our
+				<a class="link" href="/privacy-policy">privacy policy</a>.
+			</p>
 		</div>
 	</div>
 </div>

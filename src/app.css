@@ -2,6 +2,7 @@
 @plugin 'daisyui' {
 	themes: dark --default;
 }
+@plugin '@tailwindcss/typography';
 
 @layer base {
 	@theme {

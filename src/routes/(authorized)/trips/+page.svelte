@@ -1,4 +1,3 @@
-<!-- src/routes/trips/+page.svelte - Debug Version -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { parseGPX, interpolatePointAtDistance, type TrackPoint } from '$lib/utils/gpx';
@@ -91,30 +90,18 @@
 	}
 
 	async function analyzeTrip() {
-		if (!gpxData || !tripStartDateTime) {
-			console.log('Cannot analyze: missing data', { gpxData: !!gpxData, tripStartDateTime });
-			return;
-		}
+		if (!gpxData || !tripStartDateTime) return;
 
 		loading = true;
 		errorMessage = '';
 
 		try {
-			console.log('Starting analysis with:', {
-				points: gpxData.points.length,
-				totalDistance: gpxData.totalDistanceKm,
-				startTime: tripStartDateTime,
-				pausesCount: pauses.length
-			});
-
-			console.log('Calculating segments...');
 			const calculatedSegments = calculateTripSegments(
 				gpxData.points,
 				gpxData.totalDistanceKm,
 				tripStartDateTime,
 				pauses
 			);
-			console.log('Segments calculated:', calculatedSegments);
 
 			if (!calculatedSegments || calculatedSegments.length === 0) {
 				throw new Error('No segments were calculated. Check calculateTripSegments function.');
@@ -125,34 +112,25 @@
 			const midPoint = gpxData.points[Math.floor(gpxData.points.length / 2)];
 			const endTime = segments[segments.length - 1].endTime;
 
-			console.log('Midpoint:', midPoint, 'EndTime:', endTime);
-
-			console.log('Fetching weather data and sun times...');
 			const [fetchedWeather, fetchedSunTimes] = await Promise.all([
 				fetchWeatherForPoint(midPoint.lat, midPoint.lon, tripStartDateTime, endTime),
 				fetchSunTimes(midPoint.lat, midPoint.lon, tripStartDateTime)
 			]);
-			console.log('Weather data fetched:', fetchedWeather);
-			console.log('Sun times fetched:', fetchedSunTimes);
+
 			weatherData = fetchedWeather;
 			sunTimes = fetchedSunTimes;
 
 			if (sunTimes && weatherData.length > 0) {
-				console.log('Getting clothing recommendations...');
-				const recs = getClothingRecommendations(weatherData, sunTimes, tripStartDateTime, endTime);
-				console.log('Clothing recs:', recs);
-				clothingRecs = recs;
-			} else {
-				console.log('Skipping clothing recs:', {
-					hasSunTimes: !!sunTimes,
-					weatherCount: weatherData.length
-				});
+				clothingRecs = getClothingRecommendations(
+					weatherData,
+					sunTimes,
+					tripStartDateTime,
+					endTime
+				);
 			}
-
-			console.log('Analysis complete!');
 		} catch (err) {
 			console.error('Error analyzing trip:', err);
-			errorMessage = err instanceof Error ? `${err.message}\n${err.stack}` : 'Error analyzing trip';
+			errorMessage = err instanceof Error ? err.message : 'Error analyzing trip';
 		} finally {
 			loading = false;
 		}
@@ -192,243 +170,155 @@
 		saving = false;
 	}
 
-	// Effect to trigger analysis when data changes
+	// Trigger analysis whenever the inputs change (debounced while editing pauses).
 	$effect(() => {
-		if (!gpxData || !tripStartDateTime) {
-			console.log('Effect: Waiting for data...', {
-				hasGpx: !!gpxData,
-				hasDateTime: !!tripStartDateTime
-			});
-			return;
-		}
+		if (!gpxData || !tripStartDateTime || loading) return;
 
-		if (loading) {
-			console.log('Effect: Already loading, skipping...');
-			return;
-		}
-
-		// Create a key that represents the current analysis state
 		const analysisKey = `${tripStartDateTime.toISOString()}_${pauses.length}_${pauses.map((p) => `${p.distanceKm}_${p.durationMinutes}`).join('_')}`;
 
-		console.log('Effect: Checking if analysis needed...', {
-			newKey: analysisKey,
-			oldKey: lastAnalyzedKey,
-			needsAnalysis: analysisKey !== lastAnalyzedKey
-		});
+		if (analysisKey === lastAnalyzedKey) return;
+		lastAnalyzedKey = analysisKey;
 
-		// Only analyze if the key has changed
-		if (analysisKey !== lastAnalyzedKey) {
-			lastAnalyzedKey = analysisKey;
-
-			// For pause changes, debounce; for initial load, run immediately
-			if (pauses.length > 0 && segments.length > 0) {
-				console.log('Effect: Debouncing for pause change...');
-				const timeoutId = setTimeout(() => {
-					console.log('Effect: Debounce complete, calling analyzeTrip()');
-					analyzeTrip();
-				}, 500);
-
-				return () => {
-					console.log('Effect: Cleanup - clearing timeout');
-					clearTimeout(timeoutId);
-				};
-			} else {
-				console.log('Effect: Running analysis immediately (initial load)');
-				analyzeTrip();
-			}
-		} else {
-			console.log('Effect: Analysis key unchanged, skipping');
+		if (pauses.length > 0 && segments.length > 0) {
+			const timeoutId = setTimeout(analyzeTrip, 500);
+			return () => clearTimeout(timeoutId);
 		}
+
+		analyzeTrip();
 	});
 </script>
 
 <svelte:head>
-	<title>Bike Trip Weather Analyzer</title>
+	<title>Plan a trip | Bike Trip Weather Analyzer</title>
 </svelte:head>
 
-<div class="bg-base-200 min-h-screen">
-	<div class="pb-safe container mx-auto max-w-7xl p-4 md:p-6">
-		<div class="mb-6 flex items-center justify-between md:mb-8">
-			<h1 class="text-2xl font-bold md:text-3xl">Bike Trip Analyzer</h1>
-		</div>
+<div class="mx-auto w-full max-w-7xl px-4 py-6 md:px-6">
+	<div class="mb-6 md:mb-8">
+		<h1 class="text-2xl font-bold md:text-3xl">Plan a Trip</h1>
+		<p class="mt-1 text-sm opacity-70">
+			Upload a GPX route, set your start time and check the weather along the way.
+		</p>
+	</div>
+
+	<div class="space-y-4">
+		<TripUploadForm
+			{gpxData}
+			{tripName}
+			{startDate}
+			{startTime}
+			{isPublic}
+			{saving}
+			onNameChange={(name) => (tripName = name)}
+			onDateChange={(date) => (startDate = date)}
+			onTimeChange={(time) => (startTime = time)}
+			onPublicChange={(pub) => (isPublic = pub)}
+			onSave={saveTrip}
+			onFileUpload={handleFileUpload}
+		/>
 
 		{#if !gpxData}
-			<!-- Upload State -->
-			<div class="space-y-4">
-				<TripUploadForm
-					{gpxData}
-					{tripName}
-					{startDate}
-					{startTime}
-					{isPublic}
-					{saving}
-					onNameChange={(name) => (tripName = name)}
-					onDateChange={(date) => (startDate = date)}
-					onTimeChange={(time) => (startTime = time)}
-					onPublicChange={(pub) => (isPublic = pub)}
-					onSave={saveTrip}
-					onFileUpload={handleFileUpload}
-				/>
+			<SavedTripsList
+				trips={data.trips}
+				expanded={showTrips}
+				onToggle={() => (showTrips = !showTrips)}
+				onTripClick={(id) => goto(`/trips/${id}`)}
+			/>
 
-				<SavedTripsList
-					trips={data.trips}
-					expanded={showTrips}
-					onToggle={() => (showTrips = !showTrips)}
-					onTripClick={(id) => goto(`/trips/${id}`)}
-				/>
-
+			{#if data.trips.length === 0}
 				<EmptyState />
-			</div>
+			{/if}
 		{:else}
-			<!-- Trip Loaded State -->
-			<div class="space-y-4">
-				<TripUploadForm
-					{gpxData}
-					{tripName}
-					{startDate}
-					{startTime}
-					{isPublic}
-					{saving}
-					onNameChange={(name) => (tripName = name)}
-					onDateChange={(date) => (startDate = date)}
-					onTimeChange={(time) => (startTime = time)}
-					onPublicChange={(pub) => (isPublic = pub)}
-					onSave={saveTrip}
-					onFileUpload={handleFileUpload}
-				/>
-
-				<!-- Map Card -->
-				<div class="card bg-base-100 border-base-300 border">
-					<div class="card-body p-4">
-						<h2 class="card-title mb-2 text-base md:text-lg">Route Map</h2>
-						<p class="mb-2 text-xs opacity-70">Tap map to add pauses</p>
-						<div class="h-[300px] md:h-[400px]">
-							<TripMap points={gpxData.points} {pauses} onPauseAdd={addPause} />
-						</div>
+			<!-- Map Card -->
+			<div class="card bg-base-100 border-base-300 border">
+				<div class="card-body p-4">
+					<h2 class="card-title mb-2 text-base md:text-lg">Route Map</h2>
+					<p class="mb-2 text-xs opacity-70">Tap map to add pauses</p>
+					<div class="h-[300px] md:h-[400px]">
+						<TripMap points={gpxData.points} {pauses} onPauseAdd={addPause} />
 					</div>
 				</div>
-
-				<!-- Manual Analyze Button (for debugging) -->
-				<div class="card bg-base-100 border-base-300 border">
-					<div class="card-body p-4">
-						<button
-							class="btn btn-primary"
-							onclick={() => {
-								console.log('Manual analyze button clicked');
-								analyzeTrip();
-							}}
-							disabled={loading}
-						>
-							{loading ? 'Analyzing...' : 'Analyze Trip (Manual)'}
-						</button>
-					</div>
-				</div>
-
-				{#if loading}
-					<div class="card bg-base-100 border-base-300 border">
-						<div class="card-body p-8 text-center">
-							<div class="loading loading-spinner loading-lg mx-auto"></div>
-							<p class="mt-4 text-sm opacity-70">Analyzing trip and fetching weather data...</p>
-						</div>
-					</div>
-				{/if}
-
-				{#if errorMessage}
-					<div class="alert alert-error">
-						<span>{errorMessage}</span>
-					</div>
-				{/if}
-
-				<!-- Debug Info -->
-				<div class="card bg-base-100 border-base-300 border">
-					<div class="card-body p-4">
-						<h3 class="font-bold">Debug Info:</h3>
-						<pre class="overflow-auto text-xs">{JSON.stringify(
-								{
-									hasGpxData: !!gpxData,
-									pointsCount: gpxData?.points.length,
-									hasTripStartDateTime: !!tripStartDateTime,
-									pausesCount: pauses.length,
-									segmentsCount: segments.length,
-									weatherDataCount: weatherData.length,
-									hasSunTimes: !!sunTimes,
-									clothingRecsCount: clothingRecs.length,
-									loading,
-									tripEndTime: tripEndTime?.toISOString(),
-									lastAnalyzedKey
-								},
-								null,
-								2
-							)}</pre>
-					</div>
-				</div>
-
-				<PauseList
-					{pauses}
-					expanded={showPauses}
-					onToggle={() => (showPauses = !showPauses)}
-					onRemove={removePause}
-					onUpdateDuration={updatePauseDuration}
-				/>
-
-				{#if sunTimes && tripStartDateTime && tripEndTime}
-					<div class="card bg-base-100 border-base-300 border">
-						<div class="card-body p-4">
-							<SunChart {sunTimes} tripStart={tripStartDateTime} tripEnd={tripEndTime} {segments} />
-						</div>
-					</div>
-				{:else}
-					<div class="card bg-base-100 border-base-300 border">
-						<div class="card-body p-4">
-							<p class="text-sm opacity-70">Sun chart will appear after analysis completes</p>
-						</div>
-					</div>
-				{/if}
-
-				{#if clothingRecs.length > 0}
-					<ClothingRecommendations
-						recommendations={clothingRecs}
-						expanded={showClothing}
-						onToggle={() => (showClothing = !showClothing)}
-					/>
-				{:else}
-					<div class="card bg-base-100 border-base-300 border">
-						<div class="card-body p-4">
-							<p class="text-sm opacity-70">Clothing recommendations will appear after analysis</p>
-						</div>
-					</div>
-				{/if}
-
-				{#if segments.length > 0}
-					<TripTimeline
-						{segments}
-						{pauses}
-						tripStart={tripStartDateTime!}
-						expanded={showTimeline}
-						onToggle={() => (showTimeline = !showTimeline)}
-					/>
-				{:else}
-					<div class="card bg-base-100 border-base-300 border">
-						<div class="card-body p-4">
-							<p class="text-sm opacity-70">Timeline will appear after analysis completes</p>
-						</div>
-					</div>
-				{/if}
-
-				{#if weatherData.length > 0}
-					<WeatherForecast
-						{weatherData}
-						expanded={showWeather}
-						onToggle={() => (showWeather = !showWeather)}
-					/>
-				{:else}
-					<div class="card bg-base-100 border-base-300 border">
-						<div class="card-body p-4">
-							<p class="text-sm opacity-70">Weather forecast will appear after analysis</p>
-						</div>
-					</div>
-				{/if}
 			</div>
+
+			{#if loading}
+				<div class="card bg-base-100 border-base-300 border">
+					<div class="card-body p-8 text-center">
+						<div class="loading loading-spinner loading-lg mx-auto"></div>
+						<p class="mt-4 text-sm opacity-70">Analyzing trip and fetching weather data...</p>
+					</div>
+				</div>
+			{/if}
+
+			{#if errorMessage}
+				<div class="alert alert-error">
+					<span>{errorMessage}</span>
+				</div>
+			{/if}
+
+			<PauseList
+				{pauses}
+				expanded={showPauses}
+				onToggle={() => (showPauses = !showPauses)}
+				onRemove={removePause}
+				onUpdateDuration={updatePauseDuration}
+			/>
+
+			{#if sunTimes && tripStartDateTime && tripEndTime}
+				<div class="card bg-base-100 border-base-300 border">
+					<div class="card-body p-4">
+						<SunChart {sunTimes} tripStart={tripStartDateTime} tripEnd={tripEndTime} {segments} />
+					</div>
+				</div>
+			{:else}
+				<div class="card bg-base-100 border-base-300 border">
+					<div class="card-body p-4">
+						<p class="text-sm opacity-70">Sun chart will appear after analysis completes</p>
+					</div>
+				</div>
+			{/if}
+
+			{#if clothingRecs.length > 0}
+				<ClothingRecommendations
+					recommendations={clothingRecs}
+					expanded={showClothing}
+					onToggle={() => (showClothing = !showClothing)}
+				/>
+			{:else}
+				<div class="card bg-base-100 border-base-300 border">
+					<div class="card-body p-4">
+						<p class="text-sm opacity-70">Clothing recommendations will appear after analysis</p>
+					</div>
+				</div>
+			{/if}
+
+			{#if segments.length > 0}
+				<TripTimeline
+					{segments}
+					{pauses}
+					tripStart={tripStartDateTime!}
+					expanded={showTimeline}
+					onToggle={() => (showTimeline = !showTimeline)}
+				/>
+			{:else}
+				<div class="card bg-base-100 border-base-300 border">
+					<div class="card-body p-4">
+						<p class="text-sm opacity-70">Timeline will appear after analysis completes</p>
+					</div>
+				</div>
+			{/if}
+
+			{#if weatherData.length > 0}
+				<WeatherForecast
+					{weatherData}
+					expanded={showWeather}
+					onToggle={() => (showWeather = !showWeather)}
+				/>
+			{:else}
+				<div class="card bg-base-100 border-base-300 border">
+					<div class="card-body p-4">
+						<p class="text-sm opacity-70">Weather forecast will appear after analysis</p>
+					</div>
+				</div>
+			{/if}
 		{/if}
 	</div>
 </div>

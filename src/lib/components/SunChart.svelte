@@ -1,7 +1,7 @@
 <!-- src/lib/components/SunChart.svelte -->
 <script lang="ts">
 	import type { SunTimes } from '$lib/utils/weather';
-	import type { TripSegment } from '$lib/utils/calculator';
+	import { formatTime, type TripSegment } from '$lib/utils/calculator';
 	import { SvelteDate } from 'svelte/reactivity';
 
 	interface Props {
@@ -62,15 +62,6 @@
 
 		return { startX, endX, width };
 	});
-
-	// Format time helper
-	function formatTime(date: Date): string {
-		return date.toLocaleTimeString('en-US', {
-			hour: '2-digit',
-			minute: '2-digit',
-			hour12: false
-		});
-	}
 
 	// Determine trip phase for styling
 	const tripPhase = $derived.by(() => {

@@ -40,6 +40,7 @@
 	let tripStartDateTime = $derived(new Date(data.trip.startTime));
 	let tripEndTime = $derived(segments.length > 0 ? segments[segments.length - 1].endTime : null);
 	let shareUrl = $derived(`${page.url.origin}/trips/${data.trip.id}`);
+	let copied = $state(false);
 
 	async function loadTripData() {
 		loading = true;
@@ -102,7 +103,8 @@
 
 	function copyShareLink() {
 		navigator.clipboard.writeText(shareUrl);
-		alert('Link copied to clipboard!');
+		copied = true;
+		setTimeout(() => (copied = false), 2000);
 	}
 
 	onMount(() => {
@@ -124,7 +126,7 @@
 		{#if data.trip.isPublic === 1}
 			<button onclick={copyShareLink} class="btn btn-outline">
 				<IconShare />
-				Share
+				{copied ? 'Link copied' : 'Share'}
 			</button>
 		{/if}
 
@@ -151,7 +153,7 @@
 							<div>
 								<span class="font-semibold">Start:</span>
 								<div>{formatTime(tripStartDateTime)}</div>
-								<div class="opacity-70">{tripStartDateTime.toLocaleDateString('de-DE')}</div>
+								<div class="opacity-70">{tripStartDateTime.toLocaleDateString('en-US')}</div>
 							</div>
 
 							{#if tripEndTime}

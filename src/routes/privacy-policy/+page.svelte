@@ -1,123 +1,107 @@
 <svelte:head>
-	<title>MN Map | Privacy Policy</title>
+	<title>Privacy Policy | Bike Trip Weather Analyzer</title>
+	<meta name="description" content="How the Bike Trip Weather Analyzer handles your data." />
 </svelte:head>
 
-<div class="prose lg:prose-xl bg-base-100 mx-auto rounded-2xl p-6 shadow-md">
-	<h1 class="text-3xl font-bold">Privacy Policy</h1>
-	<p>
-		<strong>Effective Date:</strong> 19 July 2025<br />
-		<strong>Last Updated:</strong> 19 July 2025
-	</p>
+<div class="mx-auto w-full max-w-3xl px-6 py-12">
+	<article class="card bg-base-100 border-base-300 border">
+		<div class="card-body prose prose-invert max-w-none">
+			<h1>Privacy Policy</h1>
+			<p><strong>Effective date:</strong> 15 December 2026</p>
 
-	<h2 class="mt-6 text-2xl font-semibold">1. Introduction</h2>
-	<p>
-		We at <strong>Militaernews</strong> (“we”, “us”, or “our”) are committed to protecting your
-		privacy. This Privacy Policy explains how we collect, use, and safeguard your personal data when
-		you visit our website
-		<a class="link link-primary" href="https://geo-mn.vercel.app/">https://geo-mn.vercel.app/</a> (the
-		“Site”), in accordance with the General Data Protection Regulation (EU) 2016/679 (“GDPR”).
-	</p>
+			<h2>1. What this policy covers</h2>
+			<p>
+				This policy explains which data the Bike Trip Weather Analyzer processes, why, and which
+				third-party services are involved. It applies to this website only.
+			</p>
 
-	<h2 class="mt-6 text-2xl font-semibold">2. Data Controller</h2>
-	<p>The data controller responsible for your personal data is:</p>
-	<p>
-		<strong>Militaernews</strong><br />
-		<a class="link link-primary" href="https://t.me/MilitaernewsKontakt"
-			>https://t.me/MilitaernewsKontakt</a
-		>
-	</p>
+			<h2>2. Data we process</h2>
+			<ul>
+				<li>
+					<strong>Account data.</strong> When you sign in with Google we receive your name, email address
+					and profile picture. A session cookie keeps you signed in.
+				</li>
+				<li>
+					<strong>Trip data.</strong> If you save a trip we store the trip name, start time, GPX route,
+					pauses and whether the trip is public. Public trips can be opened by anyone with the link.
+				</li>
+				<li>
+					<strong>Local preferences.</strong> Your cookie-consent choice is kept in your browser's local
+					storage. It is not sent to us.
+				</li>
+			</ul>
+			<p>
+				Uploaded GPX files are parsed in your browser. Nothing is stored on the server unless you
+				press “Save Trip”.
+			</p>
 
-	<h2 class="mt-6 text-2xl font-semibold">3. What Personal Data We Collect</h2>
-	<ul class="list-inside list-disc">
-		<li><strong>Contact details:</strong> name</li>
-		<li>
-			<strong>Usage data:</strong> IP address, browser type, pages visited, time spent on the site
-		</li>
-		<li><strong>Cookies and tracking technologies</strong></li>
-		<li><strong>Information you provide</strong> through forms or direct communication</li>
-	</ul>
+			<h2>3. Why we process it</h2>
+			<ul>
+				<li>To provide the service: showing your trip, weather and recommendations.</li>
+				<li>To keep you signed in (session cookie).</li>
+				<li>To store and share trips you choose to save.</li>
+			</ul>
+			<p>
+				The legal basis is the performance of the service you requested (Article 6(1)(b) GDPR), and
+				your consent where a cookie banner asks for it (Article 6(1)(a) GDPR).
+			</p>
 
-	<h2 class="mt-6 text-2xl font-semibold">4. How We Use Your Data</h2>
-	<ul class="list-inside list-disc">
-		<li>To provide and maintain our services</li>
-		<li>To respond to inquiries and support requests</li>
-		<li>To improve the functionality and performance of our website</li>
-		<li>To comply with legal obligations</li>
-	</ul>
+			<h2>4. Third-party services</h2>
+			<p>Depending on what you do, the following services may receive data:</p>
+			<ul>
+				<li>
+					<strong>Google</strong> – sign-in (OAuth). Google processes your account data under
+					<a class="link" href="https://policies.google.com/privacy" target="_blank" rel="noopener">
+						Google's privacy policy
+					</a>.
+				</li>
+				<li>
+					<strong>Open-Meteo</strong> – weather data. The coordinates and dates of the midpoint of
+					your route are sent to
+					<a class="link" href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">
+						Open-Meteo
+					</a>.
+				</li>
+				<li>
+					<strong>OpenStreetMap / CyclOSM</strong> – map tiles. Loading the map sends your IP address
+					and the map area you are viewing to their tile servers.
+				</li>
+				<li>
+					<strong>Hosting provider</strong> – serves this website and stores the database that contains
+					your account and saved trips.
+				</li>
+			</ul>
 
-	<h2 class="mt-6 text-2xl font-semibold">5. Legal Basis for Processing</h2>
-	<ul class="list-inside list-disc">
-		<li>Your <strong>consent</strong> (Article 6(1)(a) GDPR)</li>
-		<li>The necessity for the <strong>performance of a contract</strong> (Article 6(1)(b) GDPR)</li>
-		<li><strong>Legal obligations</strong> (Article 6(1)(c) GDPR)</li>
-		<li>
-			Our <strong>legitimate interests</strong> (Article 6(1)(f) GDPR), where those interests are not
-			overridden by your rights
-		</li>
-	</ul>
+			<h2>5. Cookies and local storage</h2>
+			<p>
+				We use one strictly necessary cookie for your login session, and local storage for your
+				cookie-consent choice. No advertising or analytics cookies are set by this app.
+			</p>
 
-	<h2 class="mt-6 text-2xl font-semibold">6. Data Sharing and Transfers</h2>
-	<p>We do not sell or rent your data. We may share your personal data with:</p>
-	<ul class="list-inside list-disc">
-		<li>Service providers who support our business operations</li>
-		<li>Legal authorities when required by law</li>
-		<li>Business partners with your consent</li>
-	</ul>
-	<p>
-		If data is transferred outside the European Economic Area (EEA), we ensure adequate protection
-		through Standard Contractual Clauses or other appropriate safeguards.
-	</p>
+			<h2>6. Retention</h2>
+			<p>
+				Saved trips are kept until you delete them or your account is removed. Session data expires
+				after 30 days of inactivity.
+			</p>
 
-	<h2 class="mt-6 text-2xl font-semibold">7. Your Rights Under the GDPR</h2>
-	<ul class="list-inside list-disc">
-		<li>Right to <strong>access</strong> your data</li>
-		<li>Right to <strong>rectify</strong> inaccurate or incomplete data</li>
-		<li>Right to <strong>erasure</strong> ("right to be forgotten")</li>
-		<li>Right to <strong>restrict</strong> processing</li>
-		<li>Right to <strong>data portability</strong></li>
-		<li>Right to <strong>object</strong> to processing</li>
-		<li>Right to <strong>withdraw consent</strong> at any time</li>
-	</ul>
-	<p>
-		To exercise any of these rights, contact us at:
-		<a class="link link-primary" href="https://t.me/MilitaernewsKontakt"
-			>https://t.me/MilitaernewsKontakt</a
-		>
-	</p>
+			<h2>7. Your rights</h2>
+			<p>
+				Under the GDPR you have the right to access, rectify, erase or restrict the processing of
+				your data, to data portability, to object, and to withdraw consent at any time. To exercise
+				them, contact the operator of this website.
+			</p>
 
-	<h2 class="mt-6 text-2xl font-semibold">8. Data Retention</h2>
-	<p>
-		We retain your personal data only as long as necessary for the purposes described in this policy
-		or to comply with legal obligations.
-	</p>
+			<h2>8. Security</h2>
+			<p>
+				We use appropriate technical measures to protect your data, including signed session tokens
+				and encrypted transport (HTTPS). No system is perfectly secure, though.
+			</p>
 
-	<h2 class="mt-6 text-2xl font-semibold">9. Cookies</h2>
-	<p>
-		We use cookies to enhance user experience and analyze site traffic. You can control cookies
-		through your browser settings.
-	</p>
-
-	<h2 class="mt-6 text-2xl font-semibold">10. Security</h2>
-	<p>
-		We implement appropriate technical and organizational measures to protect your data from
-		unauthorized access, loss, or misuse.
-	</p>
-
-	<h2 class="mt-6 text-2xl font-semibold">11. Contact</h2>
-	<p>
-		If you have questions or concerns about this Privacy Policy or our data practices, please
-		contact:
-	</p>
-	<p>
-		<strong>Data Protection Officer (DPO)</strong> (if applicable):<br />
-		<a class="link link-primary" href="https://t.me/MilitaernewsKontakt"
-			>https://t.me/MilitaernewsKontakt</a
-		>
-	</p>
-
-	<h2 class="mt-6 text-2xl font-semibold">12. Complaints</h2>
-	<p>
-		If you believe your data protection rights have been violated, you can lodge a complaint with
-		your local Data Protection Authority.
-	</p>
+			<h2>9. Complaints</h2>
+			<p>
+				If you believe your data protection rights have been violated, you can lodge a complaint
+				with your local data protection authority.
+			</p>
+		</div>
+	</article>
 </div>

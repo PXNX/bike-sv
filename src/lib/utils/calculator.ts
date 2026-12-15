@@ -62,7 +62,7 @@ export function calculateTripSegments(
 }
 
 export function formatTime(date: Date): string {
-	return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+	return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatDuration(minutes: number): string {
