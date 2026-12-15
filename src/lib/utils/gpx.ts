@@ -23,33 +23,44 @@ export function parseGPX(gpxString: string): ParsedGPX {
 
 	const trkpts = doc.querySelectorAll('trkpt');
 	const points: TrackPoint[] = [];
+	let totalDistanceKm = 0;
+	let minLat = Infinity;
+	let maxLat = -Infinity;
+	let minLon = Infinity;
+	let maxLon = -Infinity;
 
-	trkpts.forEach((pt) => {
+	for (let i = 0; i < trkpts.length; i++) {
+		const pt = trkpts[i];
 		const lat = parseFloat(pt.getAttribute('lat') || '0');
 		const lon = parseFloat(pt.getAttribute('lon') || '0');
-		const eleEl = pt.querySelector('ele');
-		const timeEl = pt.querySelector('time');
 
-		points.push({
-			lat,
-			lon,
-			ele: eleEl ? parseFloat(eleEl.textContent || '0') : undefined,
-			time: timeEl ? new Date(timeEl.textContent || '') : undefined
-		});
-	});
+		// Read the child elements in one pass instead of running a selector per point.
+		let ele: number | undefined;
+		let time: Date | undefined;
+		for (let child = pt.firstElementChild; child; child = child.nextElementSibling) {
+			switch (child.localName) {
+				case 'ele':
+					if (ele === undefined) ele = parseFloat(child.textContent || '0');
+					break;
+				case 'time':
+					if (time === undefined) time = new Date(child.textContent || '');
+					break;
+			}
+		}
 
-	const totalDistanceKm = calculateTotalDistance(points);
-	const bounds = calculateBounds(points);
+		const point: TrackPoint = { lat, lon, ele, time };
+		if (i > 0) {
+			totalDistanceKm += haversineDistance(points[i - 1], point);
+		}
+		points.push(point);
 
-	return { points, totalDistanceKm, bounds };
-}
-
-function calculateTotalDistance(points: TrackPoint[]): number {
-	let total = 0;
-	for (let i = 1; i < points.length; i++) {
-		total += haversineDistance(points[i - 1], points[i]);
+		if (lat < minLat) minLat = lat;
+		if (lat > maxLat) maxLat = lat;
+		if (lon < minLon) minLon = lon;
+		if (lon > maxLon) maxLon = lon;
 	}
-	return total;
+
+	return { points, totalDistanceKm, bounds: { minLat, maxLat, minLon, maxLon } };
 }
 
 export function haversineDistance(p1: TrackPoint, p2: TrackPoint): number {
@@ -67,15 +78,6 @@ export function haversineDistance(p1: TrackPoint, p2: TrackPoint): number {
 
 function toRad(deg: number): number {
 	return deg * (Math.PI / 180);
-}
-
-function calculateBounds(points: TrackPoint[]) {
-	return {
-		minLat: Math.min(...points.map((p) => p.lat)),
-		maxLat: Math.max(...points.map((p) => p.lat)),
-		minLon: Math.min(...points.map((p) => p.lon)),
-		maxLon: Math.max(...points.map((p) => p.lon))
-	};
 }
 
 export function interpolatePointAtDistance(

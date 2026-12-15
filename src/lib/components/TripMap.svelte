@@ -16,25 +16,30 @@
 	let mapElement = $state<any>(null);
 	let mapInstance = $state<any>(null);
 
-	// Calculate map center and bounds
-	const mapCenter = $derived.by(() => {
-		if (!points || points.length === 0) return [51.505, -0.09] as [number, number];
-		const lats = points.map((p) => p.lat);
-		const lons = points.map((p) => p.lon);
-		const centerLat = (Math.min(...lats) + Math.max(...lats)) / 2;
-		const centerLon = (Math.min(...lons) + Math.max(...lons)) / 2;
-		return [centerLat, centerLon] as [number, number];
-	});
-
+	// Calculate map bounds in a single pass, then derive the center from them.
 	const bounds = $derived.by(() => {
 		if (!points || points.length === 0) return null;
-		const lats = points.map((p) => p.lat);
-		const lons = points.map((p) => p.lon);
+		let minLat = Infinity;
+		let maxLat = -Infinity;
+		let minLon = Infinity;
+		let maxLon = -Infinity;
+		for (const p of points) {
+			if (p.lat < minLat) minLat = p.lat;
+			if (p.lat > maxLat) maxLat = p.lat;
+			if (p.lon < minLon) minLon = p.lon;
+			if (p.lon > maxLon) maxLon = p.lon;
+		}
 		return [
-			[Math.min(...lats), Math.min(...lons)],
-			[Math.max(...lats), Math.max(...lons)]
+			[minLat, minLon],
+			[maxLat, maxLon]
 		] as [[number, number], [number, number]];
 	});
+
+	const mapCenter = $derived(
+		bounds
+			? ([(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2] as [number, number])
+			: ([51.505, -0.09] as [number, number])
+	);
 
 	// Route coordinates for polyline
 	const routeCoordinates = $derived(points.map((p) => [p.lat, p.lon] as [number, number]));
@@ -65,7 +70,8 @@
 	// Refit bounds when points change
 	$effect(() => {
 		if (bounds && mapInstance) {
-			setTimeout(fitMapBounds, 100);
+			const timeoutId = setTimeout(fitMapBounds, 100);
+			return () => clearTimeout(timeoutId);
 		}
 	});
 
