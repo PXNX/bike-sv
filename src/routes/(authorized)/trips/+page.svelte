@@ -127,19 +127,14 @@
 
 			console.log('Midpoint:', midPoint, 'EndTime:', endTime);
 
-			console.log('Fetching weather data...');
-			const fetchedWeather = await fetchWeatherForPoint(
-				midPoint.lat,
-				midPoint.lon,
-				tripStartDateTime,
-				endTime
-			);
+			console.log('Fetching weather data and sun times...');
+			const [fetchedWeather, fetchedSunTimes] = await Promise.all([
+				fetchWeatherForPoint(midPoint.lat, midPoint.lon, tripStartDateTime, endTime),
+				fetchSunTimes(midPoint.lat, midPoint.lon, tripStartDateTime)
+			]);
 			console.log('Weather data fetched:', fetchedWeather);
-			weatherData = fetchedWeather;
-
-			console.log('Fetching sun times...');
-			const fetchedSunTimes = await fetchSunTimes(midPoint.lat, midPoint.lon, tripStartDateTime);
 			console.log('Sun times fetched:', fetchedSunTimes);
+			weatherData = fetchedWeather;
 			sunTimes = fetchedSunTimes;
 
 			if (sunTimes && weatherData.length > 0) {

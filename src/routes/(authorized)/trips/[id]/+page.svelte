@@ -64,13 +64,12 @@
 			const midPoint = parsed.points[Math.floor(parsed.points.length / 2)];
 			const endTime = segments[segments.length - 1].endTime;
 
-			weatherData = await fetchWeatherForPoint(
-				midPoint.lat,
-				midPoint.lon,
-				tripStartDateTime,
-				endTime
-			);
-			sunTimes = await fetchSunTimes(midPoint.lat, midPoint.lon, tripStartDateTime);
+			const [fetchedWeather, fetchedSunTimes] = await Promise.all([
+				fetchWeatherForPoint(midPoint.lat, midPoint.lon, tripStartDateTime, endTime),
+				fetchSunTimes(midPoint.lat, midPoint.lon, tripStartDateTime)
+			]);
+			weatherData = fetchedWeather;
+			sunTimes = fetchedSunTimes;
 
 			if (sunTimes && weatherData.length > 0) {
 				clothingRecs = getClothingRecommendations(
