@@ -1,5 +1,5 @@
 // src/lib/utils/clothing.ts
-import type { WeatherData, SunTimes } from './weather';
+import type { WeatherData, SunTimes } from '$lib/domain/weather';
 
 export interface ClothingRecommendation {
 	category: string;

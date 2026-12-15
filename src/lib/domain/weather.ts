@@ -1,0 +1,254 @@
+import { bearing, pointAtDistance, type LatLon } from './geo';
+import { estimateArrivalTime, type Pause } from './trip';
+
+export interface WeatherData {
+	time: Date;
+	temperature: number;
+	windSpeed: number;
+	/** Direction the wind comes from, in degrees clockwise from north. */
+	windDirection: number;
+	precipitation: number;
+	weatherCode: number;
+}
+
+export interface SunTimes {
+	sunrise: Date;
+	sunset: Date;
+}
+
+export interface RouteWeather {
+	weather: WeatherData[];
+	sun: SunTimes;
+}
+
+export interface WindComponent {
+	/** Positive is a headwind, negative a tailwind. */
+	headwind: number;
+	crosswind: number;
+	label: 'headwind' | 'tailwind' | 'crosswind';
+}
+
+const DEG_TO_RAD = Math.PI / 180;
+
+// --- Third-party API (only called from the server proxy) -------------------
+
+const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
+
+export async function fetchWeatherFromOpenMeteo(
+	lat: number,
+	lon: number,
+	startTime: Date,
+	endTime: Date,
+	fetchFn: typeof fetch = fetch
+): Promise<WeatherData[]> {
+	const start = startTime.toISOString().split('T')[0];
+	const end = endTime.toISOString().split('T')[0];
+
+	const url =
+		`${OPEN_METEO_URL}?` +
+		`latitude=${lat}&longitude=${lon}&` +
+		`hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,weather_code&` +
+		`start_date=${start}&end_date=${end}&timezone=auto`;
+
+	const response = await fetchFn(url);
+	if (!response.ok) throw new Error(`Open-Meteo weather request failed (${response.status})`);
+	const data = await response.json();
+
+	const weather: WeatherData[] = [];
+	for (let i = 0; i < data.hourly.time.length; i++) {
+		const time = new Date(data.hourly.time[i]);
+		if (time >= startTime && time <= endTime) {
+			weather.push({
+				time,
+				temperature: data.hourly.temperature_2m[i],
+				windSpeed: data.hourly.wind_speed_10m[i],
+				windDirection: data.hourly.wind_direction_10m[i],
+				precipitation: data.hourly.precipitation[i],
+				weatherCode: data.hourly.weather_code[i]
+			});
+		}
+	}
+
+	return weather;
+}
+
+export async function fetchSunTimesFromOpenMeteo(
+	lat: number,
+	lon: number,
+	date: Date,
+	fetchFn: typeof fetch = fetch
+): Promise<SunTimes> {
+	const dateStr = date.toISOString().split('T')[0];
+
+	const url =
+		`${OPEN_METEO_URL}?` +
+		`latitude=${lat}&longitude=${lon}&` +
+		`daily=sunrise,sunset&` +
+		`start_date=${dateStr}&end_date=${dateStr}&timezone=auto`;
+
+	const response = await fetchFn(url);
+	if (!response.ok) throw new Error(`Open-Meteo sun times request failed (${response.status})`);
+	const data = await response.json();
+
+	return {
+		sunrise: new Date(data.daily.sunrise[0]),
+		sunset: new Date(data.daily.sunset[0])
+	};
+}
+
+// --- Client helper (goes through the cached server proxy) ------------------
+
+export async function fetchRouteWeather(
+	lat: number,
+	lon: number,
+	startTime: Date,
+	endTime: Date,
+	fetchFn: typeof fetch = fetch
+): Promise<RouteWeather> {
+	const params = new URLSearchParams({
+		lat: String(lat),
+		lon: String(lon),
+		start: startTime.toISOString(),
+		end: endTime.toISOString()
+	});
+
+	const response = await fetchFn(`/api/weather?${params}`);
+	if (!response.ok) throw new Error(`Weather request failed (${response.status})`);
+
+	const data = await response.json();
+	return {
+		weather: data.weather.map((entry: WeatherData & { time: string }) => ({
+			...entry,
+			time: new Date(entry.time)
+		})),
+		sun: {
+			sunrise: new Date(data.sun.sunrise),
+			sunset: new Date(data.sun.sunset)
+		}
+	};
+}
+
+// --- Derived data ----------------------------------------------------------
+
+export function windComponent(
+	windSpeedKmh: number,
+	windFromDeg: number,
+	headingDeg: number
+): WindComponent {
+	const delta = (windFromDeg - headingDeg) * DEG_TO_RAD;
+	const headwind = windSpeedKmh * Math.cos(delta);
+	const crosswind = Math.abs(windSpeedKmh * Math.sin(delta));
+
+	let label: WindComponent['label'] = 'crosswind';
+	if (Math.abs(headwind) >= windSpeedKmh * 0.34) {
+		label = headwind > 0 ? 'headwind' : 'tailwind';
+	}
+
+	return { headwind, crosswind, label };
+}
+
+export interface RouteCondition {
+	distanceKm: number;
+	point: LatLon;
+	arrival: Date;
+	heading: number;
+	weather?: WeatherData;
+	wind?: WindComponent;
+}
+
+export interface BuildRouteConditionsOptions {
+	points: LatLon[];
+	cumulativeKm: number[];
+	startTime: Date;
+	pauses: Pause[];
+	weather: WeatherData[];
+	averageSpeedKmh?: number;
+	sampleCount?: number;
+}
+
+/**
+ * Sample the route at evenly spaced points and attach the ETA, the riding
+ * heading and the matching hourly weather forecast to each sample.
+ */
+export function buildRouteConditions({
+	points,
+	cumulativeKm,
+	startTime,
+	pauses,
+	weather,
+	averageSpeedKmh = 20,
+	sampleCount = 6
+}: BuildRouteConditionsOptions): RouteCondition[] {
+	const totalDistanceKm = cumulativeKm.length > 0 ? cumulativeKm[cumulativeKm.length - 1] : 0;
+	if (totalDistanceKm === 0 || sampleCount < 1) return [];
+
+	const conditions: RouteCondition[] = [];
+
+	for (let i = 0; i < sampleCount; i++) {
+		const distanceKm = (totalDistanceKm * i) / (sampleCount - 1 || 1);
+		const point = pointAtDistance(points, cumulativeKm, distanceKm);
+		if (!point) continue;
+
+		const ahead = pointAtDistance(
+			points,
+			cumulativeKm,
+			Math.min(distanceKm + 0.25, totalDistanceKm)
+		);
+		const behind = pointAtDistance(points, cumulativeKm, Math.max(distanceKm - 0.25, 0));
+		const heading = ahead && behind ? bearing(behind, ahead) : 0;
+		const arrival = estimateArrivalTime(startTime, distanceKm, pauses, averageSpeedKmh);
+		const weatherAtArrival = closestWeather(weather, arrival);
+
+		conditions.push({
+			distanceKm,
+			point,
+			arrival,
+			heading,
+			weather: weatherAtArrival,
+			wind: weatherAtArrival
+				? windComponent(weatherAtArrival.windSpeed, weatherAtArrival.windDirection, heading)
+				: undefined
+		});
+	}
+
+	return conditions;
+}
+
+/** Hourly weather entry closest to `time`, or undefined without data. */
+export function closestWeather(weather: WeatherData[], time: Date): WeatherData | undefined {
+	let closest: WeatherData | undefined;
+	let closestDelta = Infinity;
+
+	for (const entry of weather) {
+		const delta = Math.abs(entry.time.getTime() - time.getTime());
+		if (delta < closestDelta) {
+			closest = entry;
+			closestDelta = delta;
+		}
+	}
+
+	return closest;
+}
+
+export function getWeatherDescription(code: number): string {
+	const descriptions: Record<number, string> = {
+		0: 'Clear sky',
+		1: 'Mainly clear',
+		2: 'Partly cloudy',
+		3: 'Overcast',
+		45: 'Foggy',
+		48: 'Foggy',
+		51: 'Light drizzle',
+		53: 'Drizzle',
+		55: 'Heavy drizzle',
+		61: 'Light rain',
+		63: 'Rain',
+		65: 'Heavy rain',
+		71: 'Light snow',
+		73: 'Snow',
+		75: 'Heavy snow',
+		95: 'Thunderstorm'
+	};
+
+	return descriptions[code] || 'Unknown';
+}

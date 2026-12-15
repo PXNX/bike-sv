@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 
 	const STORAGE_KEY = 'cookie-consent';
@@ -22,7 +23,7 @@
 				<h3 class="font-semibold">This website uses cookies</h3>
 				<p class="mt-1 text-sm opacity-70">
 					By using this site, you agree with our use of cookies.
-					<a href="/privacy-policy" class="link">Privacy policy</a>
+					<a href={resolve('/privacy-policy')} class="link">Privacy policy</a>
 				</p>
 			</div>
 			<div class="flex gap-2">

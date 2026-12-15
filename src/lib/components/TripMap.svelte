@@ -1,43 +1,41 @@
 <!-- src/lib/components/TripMap.svelte -->
 <script lang="ts">
 	import { Map, TileLayer, Marker, Polyline } from 'sveaflet';
-	import type { TrackPoint } from '$lib/utils/gpx';
-	import type { Pause } from '$lib/utils/calculator';
+	import { calculateBounds } from '$lib/domain/geo';
+	import type { TrackPoint } from '$lib/domain/gpx';
+	import type { Pause } from '$lib/domain/trip';
 
 	interface Props {
 		points: TrackPoint[];
+		cumulativeKm: number[];
 		pauses: Pause[];
 		onPauseAdd?: (lat: number, lon: number, distanceKm: number) => void;
 		interactive?: boolean;
 	}
 
-	let { points, pauses, onPauseAdd, interactive = true }: Props = $props();
+	let { points, cumulativeKm, pauses, onPauseAdd, interactive = true }: Props = $props();
 
 	let mapElement = $state<any>(null);
 	let mapInstance = $state<any>(null);
 
 	// Calculate map bounds in a single pass, then derive the center from them.
-	const bounds = $derived.by(() => {
-		if (!points || points.length === 0) return null;
-		let minLat = Infinity;
-		let maxLat = -Infinity;
-		let minLon = Infinity;
-		let maxLon = -Infinity;
-		for (const p of points) {
-			if (p.lat < minLat) minLat = p.lat;
-			if (p.lat > maxLat) maxLat = p.lat;
-			if (p.lon < minLon) minLon = p.lon;
-			if (p.lon > maxLon) maxLon = p.lon;
-		}
-		return [
-			[minLat, minLon],
-			[maxLat, maxLon]
-		] as [[number, number], [number, number]];
-	});
+	const routeBounds = $derived(points && points.length > 0 ? calculateBounds(points) : null);
+
+	const bounds = $derived(
+		routeBounds
+			? ([
+					[routeBounds.minLat, routeBounds.minLon],
+					[routeBounds.maxLat, routeBounds.maxLon]
+				] as [[number, number], [number, number]])
+			: null
+	);
 
 	const mapCenter = $derived(
-		bounds
-			? ([(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2] as [number, number])
+		routeBounds
+			? ([
+					(routeBounds.minLat + routeBounds.maxLat) / 2,
+					(routeBounds.minLon + routeBounds.maxLon) / 2
+				] as [number, number])
 			: ([51.505, -0.09] as [number, number])
 	);
 
@@ -53,14 +51,19 @@
 
 	// Fit bounds to show entire route
 	function fitMapBounds() {
-		if (!mapInstance || !bounds) return;
+		if (!mapInstance || !routeBounds) return;
+
+		// Leaflet/MapLibre expects [west, south] / [east, north] = [lon, lat].
+		const lngLatBounds = [
+			[routeBounds.minLon, routeBounds.minLat],
+			[routeBounds.maxLon, routeBounds.maxLat]
+		];
 
 		try {
-			// Try different ways to access the map and fitBounds
 			if (typeof mapInstance.fitBounds === 'function') {
-				mapInstance.fitBounds(bounds, { padding: [50, 50] });
+				mapInstance.fitBounds(lngLatBounds, { padding: [50, 50] });
 			} else if (mapInstance._map && typeof mapInstance._map.fitBounds === 'function') {
-				mapInstance._map.fitBounds(bounds, { padding: [50, 50] });
+				mapInstance._map.fitBounds(lngLatBounds, { padding: [50, 50] });
 			}
 		} catch (err) {
 			console.warn('Error fitting bounds:', err);
@@ -76,39 +79,29 @@
 	});
 
 	function handleMapClick(e: CustomEvent) {
-		if (!onPauseAdd || !interactive) return;
+		if (!onPauseAdd || !interactive || points.length === 0) return;
 
-		try {
-			// Handle different event structures
-			const latlng = e.detail?.latlng || e.detail;
-			if (!latlng) return;
+		const latlng = e.detail?.latlng || e.detail;
+		if (!latlng) return;
 
-			const { lat, lng } = latlng;
+		const { lat, lng } = latlng;
 
-			// Find closest point on route
-			let minDist = Infinity;
-			let closestDistance = 0;
-			let accumulated = 0;
+		// Find the closest recorded point and use its distance along the route.
+		let minDist = Infinity;
+		let closestIndex = 0;
 
-			for (let i = 0; i < points.length; i++) {
-				const dist = Math.sqrt(Math.pow(lat - points[i].lat, 2) + Math.pow(lng - points[i].lon, 2));
+		for (let i = 0; i < points.length; i++) {
+			const dLat = lat - points[i].lat;
+			const dLon = lng - points[i].lon;
+			const dist = dLat * dLat + dLon * dLon;
 
-				if (dist < minDist) {
-					minDist = dist;
-					closestDistance = accumulated;
-				}
-
-				if (i > 0) {
-					const dx = points[i].lat - points[i - 1].lat;
-					const dy = points[i].lon - points[i - 1].lon;
-					accumulated += Math.sqrt(dx * dx + dy * dy) * 111;
-				}
+			if (dist < minDist) {
+				minDist = dist;
+				closestIndex = i;
 			}
-
-			onPauseAdd(lat, lng, closestDistance);
-		} catch (err) {
-			console.error('Error handling map click:', err);
 		}
+
+		onPauseAdd(lat, lng, cumulativeKm[closestIndex] ?? 0);
 	}
 </script>
 

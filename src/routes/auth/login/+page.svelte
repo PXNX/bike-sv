@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import IconBike from '~icons/fluent/vehicle-bicycle-20-regular';
 	import LogosGoogleIcon from '~icons/logos/google-icon';
@@ -22,7 +23,7 @@
 		<div class="card-body items-center gap-6 p-8">
 			<a
 				class="btn w-full border-[#e5e5e5] bg-white text-black hover:bg-gray-100"
-				href={`/auth/login/google?next=${encodeURIComponent(page.url.searchParams.get('next') || '/')}`}
+				href={`${resolve('/auth/login/google')}?next=${encodeURIComponent(page.url.searchParams.get('next') || '/')}`}
 			>
 				<LogosGoogleIcon class="size-5" />
 				Continue with Google
@@ -30,7 +31,7 @@
 
 			<p class="text-center text-xs opacity-60">
 				By signing in you agree to our
-				<a class="link" href="/privacy-policy">privacy policy</a>.
+				<a class="link" href={resolve('/privacy-policy')}>privacy policy</a>.
 			</p>
 		</div>
 	</div>

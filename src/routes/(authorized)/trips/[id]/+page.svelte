@@ -3,25 +3,28 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { parseGPX, type TrackPoint } from '$lib/utils/gpx';
+	import { resolve } from '$app/paths';
+	import { parseGPX, type ParsedGPX } from '$lib/domain/gpx';
 	import {
-		calculateTripSegments,
+		DEFAULT_AVERAGE_SPEED_KMH,
 		formatTime,
+		planTrip,
 		type Pause,
+		type TripPlan,
 		type TripSegment
-	} from '$lib/utils/calculator';
+	} from '$lib/domain/trip';
 	import {
-		fetchWeatherForPoint,
-		fetchSunTimes,
+		fetchRouteWeather,
 		getWeatherDescription,
-		type WeatherData,
-		type SunTimes
-	} from '$lib/utils/weather';
+		type SunTimes,
+		type WeatherData
+	} from '$lib/domain/weather';
 	import { getClothingRecommendations, type ClothingRecommendation } from '$lib/utils/clothing';
 	import TripMap from '$lib/components/TripMap.svelte';
+	import ElevationProfile from '$lib/components/ElevationProfile.svelte';
+	import RideSummary from '$lib/components/RideSummary.svelte';
 	import SunChart from '$lib/components/SunChart.svelte';
 	import IconShare from '~icons/fluent/share-20-regular';
-	import IconEdit from '~icons/fluent/edit-20-regular';
 	import IconDelete from '~icons/fluent/delete-20-regular';
 	import FluentEmojiTShirt from '~icons/fluent-emoji/t-shirt';
 	import IconBack from '~icons/fluent/arrow-left-20-regular';
@@ -29,8 +32,9 @@
 
 	let { data }: { data: PageData } = $props();
 
-	let gpxData: { points: TrackPoint[]; totalDistanceKm: number } | null = $state(null);
+	let gpxData: ParsedGPX | null = $state(null);
 	let pauses: Pause[] = $state([]);
+	let tripPlan: TripPlan | null = $state(null);
 	let segments: TripSegment[] = $state([]);
 	let weatherData: WeatherData[] = $state([]);
 	let sunTimes: SunTimes | null = $state(null);
@@ -38,7 +42,7 @@
 	let loading = $state(false);
 
 	let tripStartDateTime = $derived(new Date(data.trip.startTime));
-	let tripEndTime = $derived(segments.length > 0 ? segments[segments.length - 1].endTime : null);
+	let tripEndTime = $derived.by(() => (tripPlan ? tripPlan.arrival : null));
 	let shareUrl = $derived(`${page.url.origin}/trips/${data.trip.id}`);
 	let copied = $state(false);
 
@@ -55,30 +59,28 @@
 				point: { lat: p.lat, lon: p.lon }
 			}));
 
-			segments = calculateTripSegments(
-				parsed.points,
+			const plan = planTrip(
 				parsed.totalDistanceKm,
 				tripStartDateTime,
-				pauses
+				pauses,
+				DEFAULT_AVERAGE_SPEED_KMH,
+				parsed.points[parsed.points.length - 1]
 			);
+			tripPlan = plan;
+			segments = plan.segments;
 
 			const midPoint = parsed.points[Math.floor(parsed.points.length / 2)];
-			const endTime = segments[segments.length - 1].endTime;
+			const { weather, sun } = await fetchRouteWeather(
+				midPoint.lat,
+				midPoint.lon,
+				tripStartDateTime,
+				plan.arrival
+			);
+			weatherData = weather;
+			sunTimes = sun;
 
-			const [fetchedWeather, fetchedSunTimes] = await Promise.all([
-				fetchWeatherForPoint(midPoint.lat, midPoint.lon, tripStartDateTime, endTime),
-				fetchSunTimes(midPoint.lat, midPoint.lon, tripStartDateTime)
-			]);
-			weatherData = fetchedWeather;
-			sunTimes = fetchedSunTimes;
-
-			if (sunTimes && weatherData.length > 0) {
-				clothingRecs = getClothingRecommendations(
-					weatherData,
-					sunTimes,
-					tripStartDateTime,
-					endTime
-				);
+			if (sun && weather.length > 0) {
+				clothingRecs = getClothingRecommendations(weather, sun, tripStartDateTime, plan.arrival);
 			}
 		} catch (err) {
 			console.error('Error loading trip:', err);
@@ -98,7 +100,7 @@
 			body: formData
 		});
 
-		goto('/trips');
+		goto(resolve('/(authorized)/trips'));
 	}
 
 	function copyShareLink() {
@@ -116,9 +118,9 @@
 	<title>{data.trip.name} - Bike Trip</title>
 </svelte:head>
 
-<div class="container mx-auto max-w-7xl p-6">
+<div class="mx-auto w-full max-w-7xl px-4 py-6 md:px-6">
 	<div class="mb-8 flex items-center gap-4">
-		<button onclick={() => goto('/trips')} class="btn btn-ghost btn-circle">
+		<button onclick={() => goto(resolve('/(authorized)/trips'))} class="btn btn-ghost btn-circle">
 			<IconBack />
 		</button>
 		<h1 class="flex-1 text-3xl font-bold">{data.trip.name}</h1>
@@ -188,7 +190,7 @@
 						<div class="card-body">
 							<h2 class="card-title text-lg">Pauses</h2>
 							<div class="space-y-2">
-								{#each pauses as pause}
+								{#each pauses as pause, i (i)}
 									<div class="border-base-300 rounded border p-2">
 										<div class="text-sm font-medium">{pause.distanceKm.toFixed(1)} km</div>
 										<div class="text-xs opacity-70">{pause.durationMinutes} min</div>
@@ -204,15 +206,30 @@
 				<div class="card bg-base-100 border-base-300 border">
 					<div class="card-body">
 						<h2 class="card-title text-lg">Route Map</h2>
-						<TripMap points={gpxData.points} {pauses} interactive={false} />
+						<TripMap
+							points={gpxData.points}
+							cumulativeKm={gpxData.cumulativeKm}
+							{pauses}
+							interactive={false}
+						/>
 					</div>
 				</div>
+
+				<ElevationProfile
+					points={gpxData.points}
+					cumulativeKm={gpxData.cumulativeKm}
+					elevation={gpxData.elevation}
+				/>
+
+				{#if tripPlan}
+					<RideSummary plan={tripPlan} {sunTimes} />
+				{/if}
 
 				{#if sunTimes && tripEndTime}
 					<div class="card bg-base-100 border-base-300 border">
 						<div class="card-body">
 							<h2 class="card-title text-lg">Sun Timeline</h2>
-							<SunChart {sunTimes} tripStart={tripStartDateTime} tripEnd={tripEndTime} {segments} />
+							<SunChart {sunTimes} tripStart={tripStartDateTime} tripEnd={tripEndTime} />
 						</div>
 					</div>
 				{/if}
@@ -226,7 +243,7 @@
 							</h2>
 
 							<div class="space-y-4">
-								{#each clothingRecs as rec}
+								{#each clothingRecs as rec, i (i)}
 									<div
 										class:alert={rec.category === 'Safety Warnings'}
 										class:alert-warning={rec.category === 'Safety Warnings'}
@@ -234,7 +251,7 @@
 										<h3 class="mb-2 font-semibold">{rec.category}</h3>
 										<p class="mb-2 text-sm opacity-70">{rec.reason}</p>
 										<ul class="list-inside list-disc space-y-1">
-											{#each rec.items as item}
+											{#each rec.items as item, j (j)}
 												<li class="text-sm">{item}</li>
 											{/each}
 										</ul>
@@ -265,7 +282,7 @@
 											<td>{formatTime(tripStartDateTime)}</td>
 											<td>Start</td>
 										</tr>
-										{#each segments as segment, i}
+										{#each segments as segment, i (i)}
 											<tr>
 												<td>{segment.distanceKm.toFixed(1)} km</td>
 												<td>{formatTime(segment.endTime)}</td>
@@ -291,7 +308,7 @@
 							<h2 class="card-title text-lg">Weather Forecast</h2>
 
 							<div class="grid gap-4 sm:grid-cols-2">
-								{#each weatherData as weather}
+								{#each weatherData as weather (weather.time)}
 									<div class="border-base-300 rounded border p-3">
 										<div class="mb-2 font-medium">{formatTime(weather.time)}</div>
 										<div class="mb-1 text-2xl font-bold">{weather.temperature.toFixed(1)}°C</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import IconBike from '~icons/fluent/vehicle-bicycle-20-regular';
 	import IconOpen from '~icons/fluent/open-24-regular';
 	import IconIcons from '~icons/fluent/icons-24-regular';
@@ -124,8 +125,8 @@
 				<h2 class="card-title">Your data</h2>
 				<p class="opacity-80">
 					Routes are only stored when you save a trip. See the
-					<a class="link link-primary" href="/privacy-policy">privacy policy</a> for what is stored and
-					which third-party services are contacted.
+					<a class="link link-primary" href={resolve('/privacy-policy')}>privacy policy</a> for what is
+					stored and which third-party services are contacted.
 				</p>
 			</div>
 		</section>

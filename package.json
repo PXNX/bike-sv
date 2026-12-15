@@ -1,5 +1,5 @@
 {
-	"name": "stations",
+	"name": "bike-trip-weather",
 	"private": true,
 	"version": "0.0.1",
 	"type": "module",
@@ -11,7 +11,8 @@
 		"check": "bun --smol x svelte-kit sync && bun --smol x svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "bun --smol x svelte-kit sync && bun --smol x svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write .",
-		"lint": "prettier --check . && eslint ."
+		"lint": "prettier --check . && eslint .",
+		"test": "bun test"
 	},
 	"devDependencies": {
 		"@eslint/compat": "2.1.1",

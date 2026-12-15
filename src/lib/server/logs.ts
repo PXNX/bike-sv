@@ -51,7 +51,7 @@ export async function log(statusCode: number, event: RequestEvent) {
 		};
 		console.log('log: ', JSON.stringify(logData));
 	} catch (err) {
-		throw new Error(`Error Logger: ${JSON.stringify(err)}`);
+		throw new Error(`Error Logger: ${JSON.stringify(err)}`, { cause: err });
 	}
 }
 

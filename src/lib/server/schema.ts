@@ -1,18 +1,5 @@
 // src/lib/server/schema.ts
-import {
-	pgTable,
-	text,
-	timestamp,
-	integer,
-	real,
-	jsonb,
-	uniqueIndex,
-	varchar,
-	index,
-	pgEnum,
-	uuid,
-	boolean
-} from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, integer, real, boolean } from 'drizzle-orm/pg-core';
 
 // todo: think if some of the ids could be autoincrementing ints instead of uuids
 

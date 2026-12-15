@@ -3,12 +3,11 @@
 	import IconChevronDown from '~icons/fluent/chevron-down-20-regular';
 	import IconChevronUp from '~icons/fluent/chevron-up-20-regular';
 	import FluentEmojiCheckMarkButton from '~icons/fluent-emoji/check-mark-button';
-	import FluentEmojiHourglassDone from '~icons/fluent-emoji/hourglass-done';
 	import FluentEmojiCoffee from '~icons/fluent-emoji/hot-beverage';
 	import FluentEmojiFlag from '~icons/fluent-emoji/chequered-flag';
 	import IconNavigation from '~icons/fluent/navigation-20-filled';
-	import { formatTime } from '$lib/utils/calculator';
-	import type { TripSegment, Pause } from '$lib/utils/calculator';
+	import { formatTime } from '$lib/domain/trip';
+	import type { TripSegment, Pause } from '$lib/domain/trip';
 
 	interface Props {
 		segments: TripSegment[];

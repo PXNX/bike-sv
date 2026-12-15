@@ -1,17 +1,29 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { parseGPX, interpolatePointAtDistance, type TrackPoint } from '$lib/utils/gpx';
-	import { calculateTripSegments, type Pause, type TripSegment } from '$lib/utils/calculator';
+	import { resolve } from '$app/paths';
+	import { parseGPX, type ParsedGPX } from '$lib/domain/gpx';
+	import { pointAtDistance } from '$lib/domain/geo';
 	import {
-		fetchWeatherForPoint,
-		fetchSunTimes,
-		type WeatherData,
-		type SunTimes
-	} from '$lib/utils/weather';
+		DEFAULT_AVERAGE_SPEED_KMH,
+		planTrip,
+		type Pause,
+		type TripPlan,
+		type TripSegment
+	} from '$lib/domain/trip';
+	import {
+		buildRouteConditions,
+		fetchRouteWeather,
+		type RouteCondition,
+		type SunTimes,
+		type WeatherData
+	} from '$lib/domain/weather';
 	import { getClothingRecommendations, type ClothingRecommendation } from '$lib/utils/clothing';
 
 	import TripUploadForm from '$lib/components/TripUploadForm.svelte';
 	import TripMap from '$lib/components/TripMap.svelte';
+	import ElevationProfile from '$lib/components/ElevationProfile.svelte';
+	import RideSummary from '$lib/components/RideSummary.svelte';
+	import RouteConditions from '$lib/components/RouteConditions.svelte';
 	import SunChart from '$lib/components/SunChart.svelte';
 	import PauseList from '$lib/components/PauseList.svelte';
 	import ClothingRecommendations from '$lib/components/ClothingRecommendations.svelte';
@@ -32,11 +44,13 @@
 	let isPublic = $state(false);
 
 	// Trip data
-	let gpxData: { points: TrackPoint[]; totalDistanceKm: number } | null = $state(null);
+	let gpxData: ParsedGPX | null = $state(null);
 	let pauses: Pause[] = $state([]);
+	let tripPlan: TripPlan | null = $state(null);
 	let segments: TripSegment[] = $state([]);
 	let weatherData: WeatherData[] = $state([]);
 	let sunTimes: SunTimes | null = $state(null);
+	let routeConditions: RouteCondition[] = $state([]);
 	let clothingRecs: ClothingRecommendation[] = $state([]);
 
 	// UI state
@@ -56,7 +70,6 @@
 	let tripStartDateTime = $derived(
 		startDate && startTime ? new Date(`${startDate}T${startTime}`) : null
 	);
-	let tripEndTime = $derived(segments.length > 0 ? segments[segments.length - 1].endTime : null);
 
 	async function handleFileUpload(e: Event) {
 		const target = e.target as HTMLInputElement;
@@ -65,8 +78,7 @@
 
 		gpxFile = file;
 		const text = await file.text();
-		const parsed = parseGPX(text);
-		gpxData = parsed;
+		gpxData = parseGPX(text);
 
 		tripName = file.name.replace('.gpx', '');
 		const now = new Date();
@@ -77,7 +89,10 @@
 	function addPause(lat: number, lon: number, distanceKm: number) {
 		if (!gpxData) return;
 
-		const point = interpolatePointAtDistance(gpxData.points, distanceKm) || { lat, lon };
+		const point = pointAtDistance(gpxData.points, gpxData.cumulativeKm, distanceKm) || {
+			lat,
+			lon
+		};
 		pauses = [...pauses, { distanceKm, durationMinutes: 15, point }];
 	}
 
@@ -96,38 +111,40 @@
 		errorMessage = '';
 
 		try {
-			const calculatedSegments = calculateTripSegments(
-				gpxData.points,
+			const plan = planTrip(
 				gpxData.totalDistanceKm,
 				tripStartDateTime,
-				pauses
+				pauses,
+				DEFAULT_AVERAGE_SPEED_KMH,
+				gpxData.points[gpxData.points.length - 1]
 			);
 
-			if (!calculatedSegments || calculatedSegments.length === 0) {
-				throw new Error('No segments were calculated. Check calculateTripSegments function.');
-			}
-
-			segments = calculatedSegments;
+			tripPlan = plan;
+			segments = plan.segments;
 
 			const midPoint = gpxData.points[Math.floor(gpxData.points.length / 2)];
-			const endTime = segments[segments.length - 1].endTime;
+			const { weather, sun } = await fetchRouteWeather(
+				midPoint.lat,
+				midPoint.lon,
+				tripStartDateTime,
+				plan.arrival
+			);
 
-			const [fetchedWeather, fetchedSunTimes] = await Promise.all([
-				fetchWeatherForPoint(midPoint.lat, midPoint.lon, tripStartDateTime, endTime),
-				fetchSunTimes(midPoint.lat, midPoint.lon, tripStartDateTime)
-			]);
+			weatherData = weather;
+			sunTimes = sun;
+			routeConditions = buildRouteConditions({
+				points: gpxData.points,
+				cumulativeKm: gpxData.cumulativeKm,
+				startTime: tripStartDateTime,
+				pauses,
+				weather,
+				averageSpeedKmh: DEFAULT_AVERAGE_SPEED_KMH
+			});
 
-			weatherData = fetchedWeather;
-			sunTimes = fetchedSunTimes;
-
-			if (sunTimes && weatherData.length > 0) {
-				clothingRecs = getClothingRecommendations(
-					weatherData,
-					sunTimes,
-					tripStartDateTime,
-					endTime
-				);
-			}
+			clothingRecs =
+				sun && weather.length > 0
+					? getClothingRecommendations(weather, sun, tripStartDateTime, plan.arrival)
+					: [];
 		} catch (err) {
 			console.error('Error analyzing trip:', err);
 			errorMessage = err instanceof Error ? err.message : 'Error analyzing trip';
@@ -221,7 +238,7 @@
 				trips={data.trips}
 				expanded={showTrips}
 				onToggle={() => (showTrips = !showTrips)}
-				onTripClick={(id) => goto(`/trips/${id}`)}
+				onTripClick={(id) => goto(resolve('/(authorized)/trips/[id]', { id }))}
 			/>
 
 			{#if data.trips.length === 0}
@@ -234,7 +251,12 @@
 					<h2 class="card-title mb-2 text-base md:text-lg">Route Map</h2>
 					<p class="mb-2 text-xs opacity-70">Tap map to add pauses</p>
 					<div class="h-[300px] md:h-[400px]">
-						<TripMap points={gpxData.points} {pauses} onPauseAdd={addPause} />
+						<TripMap
+							points={gpxData.points}
+							cumulativeKm={gpxData.cumulativeKm}
+							{pauses}
+							onPauseAdd={addPause}
+						/>
 					</div>
 				</div>
 			</div>
@@ -254,6 +276,18 @@
 				</div>
 			{/if}
 
+			<ElevationProfile
+				points={gpxData.points}
+				cumulativeKm={gpxData.cumulativeKm}
+				elevation={gpxData.elevation}
+			/>
+
+			{#if tripPlan}
+				<RideSummary plan={tripPlan} {sunTimes} />
+			{/if}
+
+			<RouteConditions conditions={routeConditions} />
+
 			<PauseList
 				{pauses}
 				expanded={showPauses}
@@ -262,10 +296,10 @@
 				onUpdateDuration={updatePauseDuration}
 			/>
 
-			{#if sunTimes && tripStartDateTime && tripEndTime}
+			{#if sunTimes && tripStartDateTime && tripPlan}
 				<div class="card bg-base-100 border-base-300 border">
 					<div class="card-body p-4">
-						<SunChart {sunTimes} tripStart={tripStartDateTime} tripEnd={tripEndTime} {segments} />
+						<SunChart {sunTimes} tripStart={tripStartDateTime} tripEnd={tripPlan.arrival} />
 					</div>
 				</div>
 			{:else}

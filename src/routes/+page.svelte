@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import IconBike from '~icons/fluent/vehicle-bicycle-20-regular';
 	import IconWeather from '~icons/fluent/weather-partly-cloudy-day-20-regular';
 	import IconMap from '~icons/fluent/map-20-regular';
@@ -24,7 +25,7 @@
 			forecasts, clothing recommendations, and sun timeline analysis.
 		</p>
 		<div class="mt-8 flex justify-center gap-4">
-			<a href="/trips" class="btn btn-primary btn-lg">Get Started</a>
+			<a href={resolve('/(authorized)/trips')} class="btn btn-primary btn-lg">Get Started</a>
 		</div>
 	</div>
 
@@ -136,6 +137,8 @@
 	</div>
 
 	<div class="mt-16 text-center">
-		<a href="/trips" class="btn btn-primary btn-lg">Start Planning Your Trip</a>
+		<a href={resolve('/(authorized)/trips')} class="btn btn-primary btn-lg">
+			Start Planning Your Trip
+		</a>
 	</div>
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import FluentEmojiCrossMark from '~icons/fluent-emoji/cross-mark';
 	import FluentEmojiFaceWithRaisedEyebrow from '~icons/fluent-emoji/face-with-raised-eyebrow';
 	import FluentEmojiWarning from '~icons/fluent-emoji/warning';
@@ -60,7 +61,7 @@
 					<FluentArrowLeft24Regular class="size-5" />
 					Go Back
 				</button>
-				<a href="/" class="btn btn-primary">Go Home</a>
+				<a href={resolve('/')} class="btn btn-primary">Go Home</a>
 			</div>
 		</div>
 	</div>

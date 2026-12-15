@@ -1,60 +1,116 @@
 // src/routes/trips/+page.server.ts
 import { db } from '$lib/server/db';
 import { trips, pauses } from '$lib/server/schema';
-import { eq } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
+import * as v from 'valibot';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const user = locals.user!;
 
+	// Only what the list needs: the GPX payload can be megabytes per trip.
 	const userTrips = await db
-		.select()
+		.select({
+			id: trips.id,
+			name: trips.name,
+			startTime: trips.startTime,
+			isPublic: trips.isPublic
+		})
 		.from(trips)
 		.where(eq(trips.userId, user.id))
-		.orderBy(trips.createdAt);
+		.orderBy(desc(trips.createdAt));
 
 	return {
 		trips: userTrips
 	};
 };
 
+const pauseSchema = v.object({
+	lat: v.number(),
+	lon: v.number(),
+	durationMinutes: v.number(),
+	distanceKm: v.number()
+});
+
+const startTimeSchema = v.pipe(
+	v.string(),
+	v.transform((value) => new Date(value)),
+	v.check((value) => !Number.isNaN(value.getTime()), 'Invalid start time')
+);
+
+const pausesSchema = v.pipe(
+	v.string(),
+	v.transform((value): unknown => {
+		try {
+			return JSON.parse(value || '[]');
+		} catch {
+			return null;
+		}
+	}),
+	v.check((value) => value !== null, 'Invalid pauses'),
+	v.array(pauseSchema)
+);
+
+const saveTripSchema = v.object({
+	name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)),
+	gpxData: v.pipe(v.string(), v.minLength(1), v.maxLength(5_000_000)),
+	startTime: startTimeSchema,
+	pauses: pausesSchema,
+	isPublic: v.optional(v.string())
+});
+
+const updateTripSchema = v.object({
+	tripId: v.pipe(v.string(), v.minLength(1)),
+	name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)),
+	startTime: startTimeSchema,
+	pauses: pausesSchema,
+	isPublic: v.optional(v.string())
+});
+
+const deleteTripSchema = v.object({
+	tripId: v.pipe(v.string(), v.minLength(1))
+});
+
+function toPauseRows(tripId: string, pausesList: v.InferOutput<typeof pauseSchema>[]) {
+	return pausesList.map((p) => ({
+		id: nanoid(),
+		tripId,
+		lat: p.lat,
+		lon: p.lon,
+		durationMinutes: p.durationMinutes,
+		distanceKm: p.distanceKm
+	}));
+}
+
 export const actions = {
 	saveTrip: async ({ request, locals }) => {
 		const user = locals.user!;
 		const formData = await request.formData();
+		const parsed = v.safeParse(saveTripSchema, Object.fromEntries(formData));
 
-		const name = formData.get('name') as string;
-		const gpxData = formData.get('gpxData') as string;
-		const startTime = formData.get('startTime') as string;
-		const pausesData = formData.get('pauses') as string;
-		const isPublic = formData.get('isPublic') === 'true';
+		if (!parsed.success) {
+			return fail(400, { error: parsed.issues[0]?.message ?? 'Invalid trip data' });
+		}
 
+		const { name, gpxData, startTime, pauses: pausesList, isPublic } = parsed.output;
 		const tripId = nanoid();
 
-		await db.insert(trips).values({
-			id: tripId,
-			userId: user.id,
-			name,
-			gpxData,
-			startTime: new Date(startTime),
-			isPublic: isPublic ? 1 : 0
-		});
+		await db.transaction(async (tx) => {
+			await tx.insert(trips).values({
+				id: tripId,
+				userId: user.id,
+				name,
+				gpxData,
+				startTime,
+				isPublic: isPublic === 'true' ? 1 : 0
+			});
 
-		const pausesList = JSON.parse(pausesData || '[]');
-		if (pausesList.length > 0) {
-			await db.insert(pauses).values(
-				pausesList.map((p: any) => ({
-					id: nanoid(),
-					tripId,
-					lat: p.lat,
-					lon: p.lon,
-					durationMinutes: p.durationMinutes,
-					distanceKm: p.distanceKm
-				}))
-			);
-		}
+			if (pausesList.length > 0) {
+				await tx.insert(pauses).values(toPauseRows(tripId, pausesList));
+			}
+		});
 
 		throw redirect(303, `/trips/${tripId}`);
 	},
@@ -62,49 +118,36 @@ export const actions = {
 	updateTrip: async ({ request, locals }) => {
 		const user = locals.user!;
 		const formData = await request.formData();
+		const parsed = v.safeParse(updateTripSchema, Object.fromEntries(formData));
 
-		const tripId = formData.get('tripId') as string;
-		const name = formData.get('name') as string;
-		const startTime = formData.get('startTime') as string;
-		const pausesData = formData.get('pauses') as string;
-		const isPublic = formData.get('isPublic') === 'true';
+		if (!parsed.success) {
+			return fail(400, { error: parsed.issues[0]?.message ?? 'Invalid trip data' });
+		}
 
-		// Verify ownership
-		const trip = await db.query.trips.findFirst({
-			where: eq(trips.id, tripId)
-		});
+		const { tripId, name, startTime, pauses: pausesList, isPublic } = parsed.output;
 
+		const trip = await db.query.trips.findFirst({ where: eq(trips.id, tripId) });
 		if (!trip || trip.userId !== user.id) {
-			return { error: 'Unauthorized' };
+			return fail(403, { error: 'Unauthorized' });
 		}
 
-		await db
-			.update(trips)
-			.set({
-				name,
-				startTime: new Date(startTime),
-				isPublic: isPublic ? 1 : 0,
-				updatedAt: new Date()
-			})
-			.where(eq(trips.id, tripId));
+		await db.transaction(async (tx) => {
+			await tx
+				.update(trips)
+				.set({
+					name,
+					startTime,
+					isPublic: isPublic === 'true' ? 1 : 0,
+					updatedAt: new Date()
+				})
+				.where(eq(trips.id, tripId));
 
-		// Delete old pauses
-		await db.delete(pauses).where(eq(pauses.tripId, tripId));
+			await tx.delete(pauses).where(eq(pauses.tripId, tripId));
 
-		// Insert new pauses
-		const pausesList = JSON.parse(pausesData || '[]');
-		if (pausesList.length > 0) {
-			await db.insert(pauses).values(
-				pausesList.map((p: any) => ({
-					id: nanoid(),
-					tripId,
-					lat: p.lat,
-					lon: p.lon,
-					durationMinutes: p.durationMinutes,
-					distanceKm: p.distanceKm
-				}))
-			);
-		}
+			if (pausesList.length > 0) {
+				await tx.insert(pauses).values(toPauseRows(tripId, pausesList));
+			}
+		});
 
 		return { success: true };
 	},
@@ -112,17 +155,18 @@ export const actions = {
 	deleteTrip: async ({ request, locals }) => {
 		const user = locals.user!;
 		const formData = await request.formData();
-		const tripId = formData.get('tripId') as string;
+		const parsed = v.safeParse(deleteTripSchema, Object.fromEntries(formData));
 
-		const trip = await db.query.trips.findFirst({
-			where: eq(trips.id, tripId)
-		});
-
-		if (!trip || trip.userId !== user.id) {
-			return { error: 'Unauthorized' };
+		if (!parsed.success) {
+			return fail(400, { error: 'Missing trip id' });
 		}
 
-		await db.delete(trips).where(eq(trips.id, tripId));
+		const trip = await db.query.trips.findFirst({ where: eq(trips.id, parsed.output.tripId) });
+		if (!trip || trip.userId !== user.id) {
+			return fail(403, { error: 'Unauthorized' });
+		}
+
+		await db.delete(trips).where(eq(trips.id, parsed.output.tripId));
 
 		return { success: true };
 	}

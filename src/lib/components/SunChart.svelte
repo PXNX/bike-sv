@@ -1,17 +1,16 @@
 <!-- src/lib/components/SunChart.svelte -->
 <script lang="ts">
-	import type { SunTimes } from '$lib/utils/weather';
-	import { formatTime, type TripSegment } from '$lib/utils/calculator';
+	import type { SunTimes } from '$lib/domain/weather';
+	import { formatTime } from '$lib/domain/trip';
 	import { SvelteDate } from 'svelte/reactivity';
 
 	interface Props {
 		sunTimes: SunTimes;
 		tripStart: Date;
 		tripEnd: Date;
-		segments: TripSegment[];
 	}
 
-	let { sunTimes, tripStart, tripEnd, segments }: Props = $props();
+	let { sunTimes, tripStart, tripEnd }: Props = $props();
 
 	// Calculate derived times
 	const dawn = $derived(new Date(sunTimes.sunrise.getTime() - 30 * 60 * 1000));
@@ -35,12 +34,6 @@
 	});
 
 	const dayDuration = 24 * 60 * 60 * 1000;
-
-	// Convert time to X coordinate
-	function timeToX(date: Date): number {
-		const percent = (date.getTime() - dayStart.getTime()) / dayDuration;
-		return 20 + percent * (SVG_WIDTH - 40);
-	}
 
 	// Sun arc path
 	const sunPath = $derived.by(() => {

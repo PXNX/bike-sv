@@ -1,10 +1,10 @@
 <!-- src/lib/components/TripUploadForm.svelte -->
 <script lang="ts">
 	import IconSave from '~icons/fluent/save-20-regular';
-	import type { TrackPoint } from '$lib/utils/gpx';
+	import type { ParsedGPX } from '$lib/domain/gpx';
 
 	interface Props {
-		gpxData: { points: TrackPoint[]; totalDistanceKm: number } | null;
+		gpxData: ParsedGPX | null;
 		tripName: string;
 		startDate: string;
 		startTime: string;
@@ -117,6 +117,12 @@
 						<div class="stat-title text-xs">Distance</div>
 						<div class="stat-value text-lg">{gpxData.totalDistanceKm.toFixed(1)} km</div>
 					</div>
+					{#if gpxData.elevation.hasElevation}
+						<div class="stat p-3">
+							<div class="stat-title text-xs">Ascent</div>
+							<div class="stat-value text-lg">{Math.round(gpxData.elevation.gain)} m</div>
+						</div>
+					{/if}
 					<div class="stat p-3">
 						<div class="stat-title text-xs">Points</div>
 						<div class="stat-value text-lg">{gpxData.points.length}</div>

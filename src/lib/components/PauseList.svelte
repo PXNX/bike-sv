@@ -4,7 +4,7 @@
 	import IconChevronUp from '~icons/fluent/chevron-up-20-regular';
 	import IconDelete from '~icons/fluent/delete-20-regular';
 	import FluentEmojiCoffee from '~icons/fluent-emoji/hot-beverage';
-	import type { Pause } from '$lib/utils/calculator';
+	import type { Pause } from '$lib/domain/trip';
 
 	interface Props {
 		pauses: Pause[];

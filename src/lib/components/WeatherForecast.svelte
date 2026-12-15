@@ -13,8 +13,8 @@
 	import FluentEmojiDroplet from '~icons/fluent-emoji/droplet';
 	import FluentEmojiDashingAway from '~icons/fluent-emoji/dashing-away';
 
-	import { formatTime } from '$lib/utils/calculator';
-	import { getWeatherDescription, type WeatherData } from '$lib/utils/weather';
+	import { formatTime } from '$lib/domain/trip';
+	import { getWeatherDescription, type WeatherData } from '$lib/domain/weather';
 
 	interface Props {
 		weatherData: WeatherData[];
