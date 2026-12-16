@@ -8,6 +8,7 @@
 		tripName: string;
 		startDate: string;
 		startTime: string;
+		averageSpeed: number;
 		isPublic: boolean;
 		saving: boolean;
 		onSave: () => void;
@@ -19,6 +20,7 @@
 		tripName = $bindable(),
 		startDate = $bindable(),
 		startTime = $bindable(),
+		averageSpeed = $bindable(20),
 		isPublic = $bindable(),
 		saving,
 		onSave,
@@ -63,6 +65,21 @@
 						<input type="time" bind:value={startTime} class="input input-bordered input-sm" />
 					</fieldset>
 				</div>
+
+				<fieldset class="fieldset">
+					<legend class="fieldset-legend">
+						Average speed
+						<span class="font-mono opacity-60">{averageSpeed} km/h</span>
+					</legend>
+					<input
+						type="range"
+						min="8"
+						max="35"
+						step="1"
+						bind:value={averageSpeed}
+						class="range range-primary range-sm"
+					/>
+				</fieldset>
 
 				<label class="label cursor-pointer justify-start gap-2 py-2">
 					<input type="checkbox" bind:checked={isPublic} class="checkbox checkbox-sm" />

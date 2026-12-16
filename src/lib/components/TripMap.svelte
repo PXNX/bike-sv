@@ -46,8 +46,9 @@
 
 	// Handle map instance when it's ready
 	function handleMapReady(e: any) {
-		// The map instance might be in e.detail or e.target
-		mapInstance = e?.detail?.map || e?.detail || mapElement?.getMap?.();
+		// sveaflet forwards Leaflet events: the map is the event target, and is
+		// also exposed as the component's bindable `instance`.
+		mapInstance = e?.target ?? mapElement?.instance ?? e?.detail?.map ?? null;
 		fitMapBounds();
 	}
 
@@ -80,10 +81,21 @@
 		}
 	});
 
-	function handleMapClick(e: CustomEvent) {
+	interface MapClickEvent {
+		latlng?: { lat: number; lng: number };
+		detail?: { latlng?: { lat: number; lng: number } } | { lat: number; lng: number };
+	}
+
+	function handleMapClick(e: MapClickEvent) {
 		if (!onPauseAdd || !interactive || points.length === 0) return;
 
-		const latlng = e.detail?.latlng || e.detail;
+		// Leaflet passes the event directly; other wrappers nest it in `detail`.
+		const detail = e.detail;
+		const latlng =
+			e.latlng ??
+			(detail && 'latlng' in detail
+				? detail.latlng
+				: (detail as { lat: number; lng: number } | undefined));
 		if (!latlng) return;
 
 		const { lat, lng } = latlng;
