@@ -2,10 +2,27 @@
 	import CookieBanner from '$lib/components/CookieBanner.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import { browser } from '$app/environment';
+	import { onNavigate } from '$app/navigation';
 	import IconBike from '~icons/fluent/vehicle-bicycle-20-regular';
 	import '../app.css';
 
 	let { children } = $props();
+
+	// Cross-fade client-side navigations with the View Transitions API where supported.
+	if (browser) {
+		onNavigate((navigation) => {
+			if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches)
+				return;
+
+			return new Promise<void>((resolveNavigation) => {
+				document.startViewTransition(async () => {
+					resolveNavigation();
+					await navigation.complete;
+				});
+			});
+		});
+	}
 
 	const links = [
 		{ href: '/', path: '/', label: 'Home' },
@@ -19,7 +36,9 @@
 </script>
 
 <div class="bg-base-200 flex min-h-dvh flex-col">
-	<header class="border-base-300 bg-base-100/95 sticky top-0 z-40 border-b backdrop-blur">
+	<header
+		class="site-header border-base-300 bg-base-100/95 sticky top-0 z-40 border-b backdrop-blur"
+	>
 		<div class="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-4">
 			<a href={resolve('/')} class="flex items-center gap-2 font-semibold">
 				<IconBike class="text-primary size-6" />

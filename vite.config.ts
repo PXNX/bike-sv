@@ -11,13 +11,17 @@ export default defineConfig({
 		paraglideVitePlugin({ project: './project.inlang', outdir: './src/paraglide' }),
 		// Includes the SvelteKit plugin; the first argument is the former svelte.config.js,
 		// the second one takes the PWA options.
-		withPwa({
-			preprocess: [vitePreprocess()],
-			adapter: adapter(),
-			alias: {
-				$lib: 'src/lib'
-			}
-		}),
+		withPwa(
+			{
+				preprocess: [vitePreprocess()],
+				adapter: adapter(),
+				alias: {
+					$lib: 'src/lib'
+				}
+			},
+			// static/manifest.json is the single source of truth for the web manifest
+			{ manifest: false }
+		),
 		tailwindcss(),
 		Icons({
 			compiler: 'svelte',

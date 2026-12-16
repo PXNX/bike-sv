@@ -1,5 +1,7 @@
 <!-- src/lib/components/TripMap.svelte -->
 <script lang="ts">
+	// sveaflet's map instance and events are not typed; `any` is confined to this boundary.
+	/* eslint-disable @typescript-eslint/no-explicit-any */
 	import { Map, TileLayer, Marker, Polyline } from 'sveaflet';
 	import { calculateBounds } from '$lib/domain/geo';
 	import type { TrackPoint } from '$lib/domain/gpx';

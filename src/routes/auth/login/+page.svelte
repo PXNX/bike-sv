@@ -23,7 +23,9 @@
 		<div class="card-body items-center gap-6 p-8">
 			<a
 				class="btn w-full border-[#e5e5e5] bg-white text-black hover:bg-gray-100"
-				href={`${resolve('/auth/login/google')}?next=${encodeURIComponent(page.url.searchParams.get('next') || '/')}`}
+				href={resolve(
+					`/auth/login/google?next=${encodeURIComponent(page.url.searchParams.get('next') || '/')}`
+				)}
 			>
 				<LogosGoogleIcon class="size-5" />
 				Continue with Google

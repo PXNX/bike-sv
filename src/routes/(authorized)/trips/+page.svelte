@@ -43,15 +43,16 @@
 	let startDate = $state('');
 	let isPublic = $state(false);
 
-	// Trip data
-	let gpxData: ParsedGPX | null = $state(null);
-	let pauses: Pause[] = $state([]);
-	let tripPlan: TripPlan | null = $state(null);
-	let segments: TripSegment[] = $state([]);
-	let weatherData: WeatherData[] = $state([]);
-	let sunTimes: SunTimes | null = $state(null);
-	let routeConditions: RouteCondition[] = $state([]);
-	let clothingRecs: ClothingRecommendation[] = $state([]);
+	// Trip data. These change only as a whole (and can be large), so raw state
+	// avoids proxying every point, segment and hourly forecast.
+	let gpxData: ParsedGPX | null = $state.raw(null);
+	let pauses: Pause[] = $state.raw([]);
+	let tripPlan: TripPlan | null = $state.raw(null);
+	let segments: TripSegment[] = $state.raw([]);
+	let weatherData: WeatherData[] = $state.raw([]);
+	let sunTimes: SunTimes | null = $state.raw(null);
+	let routeConditions: RouteCondition[] = $state.raw([]);
+	let clothingRecs: ClothingRecommendation[] = $state.raw([]);
 
 	// UI state
 	let loading = $state(false);
@@ -116,7 +117,7 @@
 				tripStartDateTime,
 				pauses,
 				DEFAULT_AVERAGE_SPEED_KMH,
-				gpxData.points[gpxData.points.length - 1]
+				gpxData.points.at(-1)
 			);
 
 			tripPlan = plan;
@@ -220,15 +221,11 @@
 	<div class="space-y-4">
 		<TripUploadForm
 			{gpxData}
-			{tripName}
-			{startDate}
-			{startTime}
-			{isPublic}
+			bind:tripName
+			bind:startDate
+			bind:startTime
+			bind:isPublic
 			{saving}
-			onNameChange={(name) => (tripName = name)}
-			onDateChange={(date) => (startDate = date)}
-			onTimeChange={(time) => (startTime = time)}
-			onPublicChange={(pub) => (isPublic = pub)}
 			onSave={saveTrip}
 			onFileUpload={handleFileUpload}
 		/>

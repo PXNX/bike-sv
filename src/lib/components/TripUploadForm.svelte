@@ -10,25 +10,17 @@
 		startTime: string;
 		isPublic: boolean;
 		saving: boolean;
-		onNameChange: (name: string) => void;
-		onDateChange: (date: string) => void;
-		onTimeChange: (time: string) => void;
-		onPublicChange: (isPublic: boolean) => void;
 		onSave: () => void;
 		onFileUpload: (e: Event) => void;
 	}
 
 	let {
 		gpxData,
-		tripName,
-		startDate,
-		startTime,
-		isPublic,
+		tripName = $bindable(),
+		startDate = $bindable(),
+		startTime = $bindable(),
+		isPublic = $bindable(),
 		saving,
-		onNameChange,
-		onDateChange,
-		onTimeChange,
-		onPublicChange,
 		onSave,
 		onFileUpload
 	}: Props = $props();
@@ -58,8 +50,7 @@
 					</label>
 					<input
 						type="text"
-						value={tripName}
-						oninput={(e) => onNameChange((e.target as HTMLInputElement).value)}
+						bind:value={tripName}
 						class="input input-bordered input-sm"
 						placeholder="My bike trip"
 					/>
@@ -70,36 +61,21 @@
 						<label class="label py-1">
 							<span class="label-text text-sm">Start Date</span>
 						</label>
-						<input
-							type="date"
-							value={startDate}
-							oninput={(e) => onDateChange((e.target as HTMLInputElement).value)}
-							class="input input-bordered input-sm"
-						/>
+						<input type="date" bind:value={startDate} class="input input-bordered input-sm" />
 					</div>
 
 					<div class="form-control">
 						<label class="label py-1">
 							<span class="label-text text-sm">Start Time</span>
 						</label>
-						<input
-							type="time"
-							value={startTime}
-							oninput={(e) => onTimeChange((e.target as HTMLInputElement).value)}
-							class="input input-bordered input-sm"
-						/>
+						<input type="time" bind:value={startTime} class="input input-bordered input-sm" />
 					</div>
 				</div>
 
 				<div class="form-control">
 					<label class="label cursor-pointer py-2">
 						<span class="label-text text-sm">Make trip public (shareable link)</span>
-						<input
-							type="checkbox"
-							checked={isPublic}
-							onchange={(e) => onPublicChange((e.target as HTMLInputElement).checked)}
-							class="checkbox checkbox-sm"
-						/>
+						<input type="checkbox" bind:checked={isPublic} class="checkbox checkbox-sm" />
 					</label>
 				</div>
 

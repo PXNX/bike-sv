@@ -18,7 +18,9 @@
 
 {#if visible}
 	<div class="fixed inset-x-0 bottom-0 z-50 p-4 sm:p-6" role="dialog" aria-label="Cookie consent">
-		<div class="alert bg-base-100 border-base-300 mx-auto max-w-3xl shadow-lg">
+		<div
+			class="alert bg-base-100 border-base-300 mx-auto max-w-3xl shadow-lg transition-all duration-300 starting:translate-y-4 starting:opacity-0"
+		>
 			<div class="flex-1">
 				<h3 class="font-semibold">This website uses cookies</h3>
 				<p class="mt-1 text-sm opacity-70">

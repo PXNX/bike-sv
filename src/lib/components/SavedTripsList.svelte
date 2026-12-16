@@ -2,6 +2,7 @@
 <script lang="ts">
 	import IconChevronDown from '~icons/fluent/chevron-down-20-regular';
 	import IconChevronUp from '~icons/fluent/chevron-up-20-regular';
+	import { formatDate } from '$lib/domain/trip';
 
 	interface Trip {
 		id: string;
@@ -45,7 +46,7 @@
 						>
 							<span class="truncate">{trip.name}</span>
 							<span class="ml-auto shrink-0 text-xs font-normal opacity-60">
-								{new Date(trip.startTime).toLocaleDateString('en-US')}
+								{formatDate(new Date(trip.startTime))}
 							</span>
 							{#if trip.isPublic === 1}
 								<span class="badge badge-success badge-xs">Public</span>

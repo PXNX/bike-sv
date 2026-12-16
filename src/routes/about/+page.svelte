@@ -17,8 +17,8 @@
 		<div class="bg-primary/10 mb-4 inline-flex rounded-2xl p-4">
 			<IconBike class="text-primary size-12" />
 		</div>
-		<h1 class="text-3xl font-bold">About</h1>
-		<p class="mt-2 text-sm opacity-70">Weather-aware planning for bike trips</p>
+		<h1 class="text-3xl font-bold text-balance">About</h1>
+		<p class="mt-2 text-sm text-pretty opacity-70">Weather-aware planning for bike trips</p>
 	</header>
 
 	<div class="space-y-6">

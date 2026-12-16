@@ -46,7 +46,9 @@
 					</p>
 				{:else}
 					{#each pauses as pause, i (i)}
-						<div class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
+						<div
+							class="has-[:focus-visible]:ring-primary/40 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 transition-shadow has-[:focus-visible]:ring-2"
+						>
 							<div class="flex items-center justify-between gap-3">
 								<div class="flex-1">
 									<div class="text-sm font-semibold">Pause {i + 1}</div>
@@ -59,6 +61,7 @@
 											type="number"
 											min="1"
 											max="120"
+											aria-label="Pause duration in minutes"
 											value={pause.durationMinutes}
 											oninput={(e) => {
 												const val = parseInt(e.currentTarget.value);
@@ -66,7 +69,7 @@
 													onUpdateDuration(i, val);
 												}
 											}}
-											class="input input-sm input-bordered w-16 text-center"
+											class="input input-sm input-bordered field-sizing-content min-w-16 text-center"
 										/>
 										<span class="text-xs opacity-70">min</span>
 									{:else}

@@ -34,7 +34,7 @@ export function planTrip(
 	averageSpeedKmh = DEFAULT_AVERAGE_SPEED_KMH,
 	endPoint: LatLon = { lat: 0, lon: 0 }
 ): TripPlan {
-	const sortedPauses = [...pauses].sort((a, b) => a.distanceKm - b.distanceKm);
+	const sortedPauses = pauses.toSorted((a, b) => a.distanceKm - b.distanceKm);
 	const segments: TripSegment[] = [];
 
 	let currentTime = new Date(startTime);
@@ -96,8 +96,20 @@ export function estimateArrivalTime(
 	);
 }
 
+// Creating Intl formatters is expensive; share one per format.
+const timeFormatter = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+	year: 'numeric',
+	month: 'short',
+	day: 'numeric'
+});
+
 export function formatTime(date: Date): string {
-	return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+	return timeFormatter.format(date);
+}
+
+export function formatDate(date: Date): string {
+	return dateFormatter.format(date);
 }
 
 export function formatDuration(minutes: number): string {

@@ -1,6 +1,17 @@
 {
-	"theme_color": "#8936FF",
-	"background_color": "#000000",
+	"id": "/",
+	"name": "Bike Trip Weather Analyzer",
+	"short_name": "Bike Weather",
+	"description": "Plan bike trips around the weather: route map, hourly forecast, sun timeline and clothing recommendations.",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"orientation": "any",
+	"background_color": "#1d232a",
+	"theme_color": "#1d232a",
+	"lang": "en",
+	"dir": "ltr",
+	"categories": ["sports", "travel", "weather"],
 	"icons": [
 		{
 			"purpose": "maskable",
@@ -14,22 +25,5 @@
 			"src": "icon-512.png",
 			"type": "image/png"
 		}
-	],
-	"orientation": "portrait",
-	"display": "standalone",
-	"dir": "ltr",
-	"lang": "en",
-	"name": "Döner Rating",
-	"short_name": "Döner Rating",
-	"description": "Search for Döner in Europe",
-
-	"share_target": {
-		"action": "/add-doener",
-		"method": "GET",
-		"params": {
-			"title": "title",
-			"text": "text",
-			"url": "url"
-		}
-	}
+	]
 }

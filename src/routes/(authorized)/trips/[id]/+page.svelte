@@ -7,6 +7,7 @@
 	import { parseGPX, type ParsedGPX } from '$lib/domain/gpx';
 	import {
 		DEFAULT_AVERAGE_SPEED_KMH,
+		formatDate,
 		formatTime,
 		planTrip,
 		type Pause,
@@ -32,13 +33,14 @@
 
 	let { data }: { data: PageData } = $props();
 
-	let gpxData: ParsedGPX | null = $state(null);
-	let pauses: Pause[] = $state([]);
-	let tripPlan: TripPlan | null = $state(null);
-	let segments: TripSegment[] = $state([]);
-	let weatherData: WeatherData[] = $state([]);
-	let sunTimes: SunTimes | null = $state(null);
-	let clothingRecs: ClothingRecommendation[] = $state([]);
+	// Large, replaced-as-a-whole data: raw state avoids deep proxying.
+	let gpxData: ParsedGPX | null = $state.raw(null);
+	let pauses: Pause[] = $state.raw([]);
+	let tripPlan: TripPlan | null = $state.raw(null);
+	let segments: TripSegment[] = $state.raw([]);
+	let weatherData: WeatherData[] = $state.raw([]);
+	let sunTimes: SunTimes | null = $state.raw(null);
+	let clothingRecs: ClothingRecommendation[] = $state.raw([]);
 	let loading = $state(false);
 
 	let tripStartDateTime = $derived(new Date(data.trip.startTime));
@@ -64,7 +66,7 @@
 				tripStartDateTime,
 				pauses,
 				DEFAULT_AVERAGE_SPEED_KMH,
-				parsed.points[parsed.points.length - 1]
+				parsed.points.at(-1)
 			);
 			tripPlan = plan;
 			segments = plan.segments;
@@ -155,7 +157,7 @@
 							<div>
 								<span class="font-semibold">Start:</span>
 								<div>{formatTime(tripStartDateTime)}</div>
-								<div class="opacity-70">{tripStartDateTime.toLocaleDateString('en-US')}</div>
+								<div class="opacity-70">{formatDate(tripStartDateTime)}</div>
 							</div>
 
 							{#if tripEndTime}

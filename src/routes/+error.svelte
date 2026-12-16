@@ -52,7 +52,7 @@
 			</div>
 
 			<p class="text-6xl font-bold opacity-90">{status}</p>
-			<h1 class="text-3xl font-bold">{errorTitle}</h1>
+			<h1 class="text-3xl font-bold text-balance">{errorTitle}</h1>
 			<p class="text-lg opacity-80">{errorMessage}</p>
 			<p class="text-sm opacity-60">{helpMessage}</p>
 
