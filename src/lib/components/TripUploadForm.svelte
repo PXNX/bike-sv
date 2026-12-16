@@ -31,53 +31,43 @@
 		<h2 class="card-title mb-2 text-base md:text-lg">Trip Settings</h2>
 
 		<div class="grid grid-cols-1 gap-3">
-			<div class="form-control">
-				<label class="label py-1">
-					<span class="label-text text-sm">GPX File</span>
-				</label>
+			<fieldset class="fieldset">
+				<legend class="fieldset-legend">GPX File</legend>
 				<input
 					type="file"
 					accept=".gpx"
 					onchange={onFileUpload}
 					class="file-input file-input-bordered file-input-sm w-full"
 				/>
-			</div>
+			</fieldset>
 
 			{#if gpxData}
-				<div class="form-control">
-					<label class="label py-1">
-						<span class="label-text text-sm">Trip Name</span>
-					</label>
+				<fieldset class="fieldset">
+					<legend class="fieldset-legend">Trip Name</legend>
 					<input
 						type="text"
 						bind:value={tripName}
 						class="input input-bordered input-sm"
 						placeholder="My bike trip"
 					/>
-				</div>
+				</fieldset>
 
 				<div class="grid grid-cols-2 gap-2">
-					<div class="form-control">
-						<label class="label py-1">
-							<span class="label-text text-sm">Start Date</span>
-						</label>
+					<fieldset class="fieldset">
+						<legend class="fieldset-legend">Start Date</legend>
 						<input type="date" bind:value={startDate} class="input input-bordered input-sm" />
-					</div>
+					</fieldset>
 
-					<div class="form-control">
-						<label class="label py-1">
-							<span class="label-text text-sm">Start Time</span>
-						</label>
+					<fieldset class="fieldset">
+						<legend class="fieldset-legend">Start Time</legend>
 						<input type="time" bind:value={startTime} class="input input-bordered input-sm" />
-					</div>
+					</fieldset>
 				</div>
 
-				<div class="form-control">
-					<label class="label cursor-pointer py-2">
-						<span class="label-text text-sm">Make trip public (shareable link)</span>
-						<input type="checkbox" bind:checked={isPublic} class="checkbox checkbox-sm" />
-					</label>
-				</div>
+				<label class="label cursor-pointer justify-start gap-2 py-2">
+					<input type="checkbox" bind:checked={isPublic} class="checkbox checkbox-sm" />
+					<span class="label-text text-sm">Make trip public (shareable link)</span>
+				</label>
 
 				<button
 					onclick={onSave}

@@ -27,7 +27,6 @@ const rateLimitHandle: Handle = async ({ event, resolve }) => {
 };
 
 const authHandle: Handle = async ({ event, resolve }) => {
-	console.log('🔍 Session - Checking session');
 	const sessionToken = event.cookies.get('session');
 
 	if (!sessionToken) {
@@ -53,16 +52,19 @@ const authHandle: Handle = async ({ event, resolve }) => {
 
 export const handleError: HandleServerError = async ({ error, event }) => {
 	const errorId = crypto.randomUUID();
+	const status =
+		typeof error === 'object' &&
+		error !== null &&
+		'status' in error &&
+		typeof error.status === 'number'
+			? error.status
+			: 500;
 
-	// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-	//@ts-ignore
-	event.locals.error = error?.toString() || undefined;
-	// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-	//@ts-ignore
-	event.locals.errorStackTrace = error?.stack || undefined;
-	event.locals.errorId = errorId;
-	console.log(500, event);
-	//log(500, event);
+	console.error(
+		`[${errorId}] ${status} ${event.request.method} ${event.url.pathname}:`,
+		error instanceof Error ? error.stack : error
+	);
+
 	return {
 		message: 'An unexpected error occurred.',
 		errorId

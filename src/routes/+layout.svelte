@@ -2,7 +2,7 @@
 	import CookieBanner from '$lib/components/CookieBanner.svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { onNavigate } from '$app/navigation';
 	import IconBike from '~icons/fluent/vehicle-bicycle-20-regular';
 	import '../app.css';

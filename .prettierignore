@@ -3,3 +3,5 @@ package-lock.json
 pnpm-lock.yaml
 bun.lock
 src/paraglide
+
+project.inlang/cache

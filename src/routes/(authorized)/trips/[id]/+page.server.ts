@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	}
 
 	// Check access: owner or public trip
-	const user = locals.user!;
+	const user = locals.user;
 	const canView = trip.isPublic === 1 || (user && trip.userId === user.id);
 
 	if (!canView) {

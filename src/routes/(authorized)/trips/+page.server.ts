@@ -8,7 +8,9 @@ import * as v from 'valibot';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	const user = locals.user!;
+	// The (authorized) layout redirects, but loads run concurrently, so guard here too.
+	const user = locals.user;
+	if (!user) throw redirect(302, '/auth/login?next=/trips');
 
 	// Only what the list needs: the GPX payload can be megabytes per trip.
 	const userTrips = await db
@@ -86,7 +88,8 @@ function toPauseRows(tripId: string, pausesList: v.InferOutput<typeof pauseSchem
 
 export const actions = {
 	saveTrip: async ({ request, locals }) => {
-		const user = locals.user!;
+		const user = locals.user;
+		if (!user) throw redirect(302, '/auth/login?next=/trips');
 		const formData = await request.formData();
 		const parsed = v.safeParse(saveTripSchema, Object.fromEntries(formData));
 
@@ -116,7 +119,8 @@ export const actions = {
 	},
 
 	updateTrip: async ({ request, locals }) => {
-		const user = locals.user!;
+		const user = locals.user;
+		if (!user) throw redirect(302, '/auth/login?next=/trips');
 		const formData = await request.formData();
 		const parsed = v.safeParse(updateTripSchema, Object.fromEntries(formData));
 
@@ -153,7 +157,8 @@ export const actions = {
 	},
 
 	deleteTrip: async ({ request, locals }) => {
-		const user = locals.user!;
+		const user = locals.user;
+		if (!user) throw redirect(302, '/auth/login?next=/trips');
 		const formData = await request.formData();
 		const parsed = v.safeParse(deleteTripSchema, Object.fromEntries(formData));
 
