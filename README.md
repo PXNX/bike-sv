@@ -26,10 +26,19 @@ The domain logic in `src/lib/domain/` is framework-free and covered by unit test
 ```sh
 bun i
 bun run dev     # http://localhost:3011
-bun test        # domain unit tests
+bun test        # unit tests
 bun run check   # svelte-check
 bun run build
 ```
+
+## Testing
+
+- `bun test` – unit tests for the framework-free domain layer, colocated as `src/**/*.test.ts`.
+- `bun run test:e2e` – mocked end-to-end tests with Playwright (`tests/e2e/*.e2e.ts`).
+  The suite boots the dev server on port 4173 and mocks external services
+  (Open-Meteo, map tiles) so it never needs the network, a database or Google auth.
+  Install the browser once with `bun x playwright install chromium`.
+- `bun lint` and `bun fmt` for formatting and linting.
 
 Copy the required variables into a `.env` file:
 

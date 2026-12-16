@@ -10,9 +10,12 @@
 		"prepare": "bun --smol x svelte-kit sync || echo ''",
 		"check": "bun --smol x svelte-kit sync && bun --smol x svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "bun --smol x svelte-kit sync && bun --smol x svelte-check --tsconfig ./tsconfig.json --watch",
-		"format": "prettier --write .",
+		"fmt": "prettier --write .",
+		"fmt:check": "prettier --check .",
 		"lint": "prettier --check . && eslint .",
-		"test": "bun test"
+		"test": "bun test",
+		"test:e2e": "bun --smol x playwright test",
+		"test:e2e:ui": "bun --smol x playwright test --ui"
 	},
 	"devDependencies": {
 		"@eslint/compat": "2.1.1",
@@ -22,6 +25,7 @@
 		"@iconify-json/logos": "1.2.21",
 		"@inlang/paraglide-js": "3.5.1",
 		"@oslojs/crypto": "1.0.1",
+		"@playwright/test": "1.66.0",
 		"@sveltejs/adapter-vercel": "7.0.5",
 		"@sveltejs/kit": "3.5.3",
 		"@sveltejs/vite-plugin-svelte": "7.3.3",
