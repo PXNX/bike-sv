@@ -2,7 +2,8 @@ import {
 	fetchSunTimesFromOpenMeteo,
 	fetchWeatherFromOpenMeteo,
 	type RouteWeather
-} from '$lib/domain/weather';
+} from '#lib/domain/weather';
+import { recordWeatherCache, recordWeatherUpstream } from './metrics';
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const MAX_ENTRIES = 200;
@@ -30,12 +31,26 @@ export function getRouteWeather(
 	].join(':');
 
 	const hit = cache.get(key);
-	if (hit && hit.expires > Date.now()) return hit.value;
+	if (hit && hit.expires > Date.now()) {
+		recordWeatherCache(true);
+		return hit.value;
+	}
+	recordWeatherCache(false);
 
+	const upstreamStart = performance.now();
 	const value = Promise.all([
 		fetchWeatherFromOpenMeteo(lat, lon, startTime, endTime),
 		fetchSunTimesFromOpenMeteo(lat, lon, startTime)
-	]).then(([weather, sun]) => ({ weather, sun }));
+	]).then(
+		([weather, sun]) => {
+			recordWeatherUpstream(performance.now() - upstreamStart, true);
+			return { weather, sun };
+		},
+		(err) => {
+			recordWeatherUpstream(performance.now() - upstreamStart, false);
+			throw err;
+		}
+	);
 
 	// Drop the oldest entry when full (Map keeps insertion order).
 	if (cache.size >= MAX_ENTRIES) {

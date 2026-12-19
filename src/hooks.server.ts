@@ -1,12 +1,39 @@
 // src/hooks.server.ts
-import { TokenBucket } from '$lib/server/rate-limit';
+import { TokenBucket } from '#lib/server/rate-limit';
 import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
-import { validateSessionToken } from '$lib/server/auth';
-//import { paraglideMiddleware } from '$lib/paraglide/server';
+import { validateSessionToken } from '#lib/server/auth';
+import { recordRateLimited, recordRequest } from '#lib/server/metrics';
+//import { paraglideMiddleware } from '#lib/paraglide/server';
 import { error } from '@sveltejs/kit';
 //import '@valibot/i18n/de/schema';
 
 const bucket = new TokenBucket<string>(100, 1);
+
+// Outermost handle: times every request (including auth and rate limiting) and
+// feeds the admin telemetry.
+const metricsHandle: Handle = async ({ event, resolve }) => {
+	const start = performance.now();
+	let status = 500;
+
+	try {
+		const response = await resolve(event);
+		status = response.status;
+		return response;
+	} catch (err) {
+		status =
+			typeof err === 'object' && err !== null && 'status' in err && typeof err.status === 'number'
+				? err.status
+				: 500;
+		throw err;
+	} finally {
+		recordRequest({
+			method: event.request.method,
+			route: event.route.id ?? event.url.pathname,
+			status,
+			ms: performance.now() - start
+		});
+	}
+};
 
 const rateLimitHandle: Handle = async ({ event, resolve }) => {
 	// Note: Assumes X-Forwarded-For will always be defined.
@@ -21,6 +48,7 @@ const rateLimitHandle: Handle = async ({ event, resolve }) => {
 		cost = 3;
 	}
 	if (!bucket.consume(clientIP, cost)) {
+		recordRateLimited();
 		throw error(429, 'Too many requests');
 	}
 	return resolve(event);
@@ -83,4 +111,4 @@ const paraglideHandle: Handle = ({ event, resolve }) =>
 		});
 	})*/
 
-export const handle = sequence(rateLimitHandle, authHandle);
+export const handle = sequence(metricsHandle, rateLimitHandle, authHandle);
