@@ -214,20 +214,102 @@ export function buildRouteConditions({
 	return conditions;
 }
 
+/** True when the hourly forecast is ascending by time, which is the normal case. */
+function isAscendingByTime(weather: WeatherData[]): boolean {
+	for (let i = 1; i < weather.length; i++) {
+		if (weather[i].time.getTime() < weather[i - 1].time.getTime()) return false;
+	}
+	return true;
+}
+
+// Forecast arrays are immutable data, so the sortedness check can be cached
+// per array: the first call pays for the scan, every later one is O(log n).
+const ascendingByTime = new WeakMap<WeatherData[], boolean>();
+
+function isAscending(weather: WeatherData[]): boolean {
+	let ascending = ascendingByTime.get(weather);
+	if (ascending === undefined) {
+		ascending = isAscendingByTime(weather);
+		ascendingByTime.set(weather, ascending);
+	}
+	return ascending;
+}
+
+/** First index whose time is >= `timeMs`, for a forecast ascending by time. */
+function lowerBound(weather: WeatherData[], timeMs: number): number {
+	let lo = 0;
+	let hi = weather.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (weather[mid].time.getTime() < timeMs) lo = mid + 1;
+		else hi = mid;
+	}
+	return lo;
+}
+
+/** First index whose time is > `timeMs`, for a forecast ascending by time. */
+function upperBound(weather: WeatherData[], timeMs: number): number {
+	let lo = 0;
+	let hi = weather.length;
+	while (lo < hi) {
+		const mid = (lo + hi) >> 1;
+		if (weather[mid].time.getTime() <= timeMs) lo = mid + 1;
+		else hi = mid;
+	}
+	return lo;
+}
+
+/**
+ * Forecast entries whose time lies inside `[start, end]`. Binary search over
+ * the ascending forecast; unsorted input falls back to a filter.
+ */
+export function weatherWindow(weather: WeatherData[], start: Date, end: Date): WeatherData[] {
+	const startMs = start.getTime();
+	const endMs = end.getTime();
+	if (startMs > endMs) return [];
+	if (!isAscending(weather)) return weather.filter((w) => w.time >= start && w.time <= end);
+	return weather.slice(lowerBound(weather, startMs), upperBound(weather, endMs));
+}
+
 /** Hourly weather entry closest to `time`, or undefined without data. */
 export function closestWeather(weather: WeatherData[], time: Date): WeatherData | undefined {
-	let closest: WeatherData | undefined;
-	let closestDelta = Infinity;
+	if (weather.length === 0) return undefined;
+	const target = time.getTime();
 
-	for (const entry of weather) {
-		const delta = Math.abs(entry.time.getTime() - time.getTime());
-		if (delta < closestDelta) {
-			closest = entry;
-			closestDelta = delta;
+	// The forecast is normally ascending by time, so binary search finds the
+	// entries just before and after the target. Unsorted input keeps the scan.
+	if (!isAscending(weather)) {
+		let closest = weather[0];
+		let closestDelta = Math.abs(closest.time.getTime() - target);
+		for (let i = 1; i < weather.length; i++) {
+			const delta = Math.abs(weather[i].time.getTime() - target);
+			if (delta < closestDelta) {
+				closest = weather[i];
+				closestDelta = delta;
+			}
 		}
+		return closest;
 	}
 
-	return closest;
+	const index = lowerBound(weather, target);
+
+	let bestIndex: number;
+	if (index === 0) {
+		bestIndex = 0;
+	} else if (index === weather.length) {
+		bestIndex = weather.length - 1;
+	} else {
+		// On a tie the earlier entry wins, matching the linear scan.
+		const beforeDelta = target - weather[index - 1].time.getTime();
+		const afterDelta = weather[index].time.getTime() - target;
+		bestIndex = beforeDelta <= afterDelta ? index - 1 : index;
+	}
+
+	// Duplicate timestamps: the linear scan would return the first of them.
+	const bestTime = weather[bestIndex].time.getTime();
+	while (bestIndex > 0 && weather[bestIndex - 1].time.getTime() === bestTime) bestIndex--;
+
+	return weather[bestIndex];
 }
 
 export function getWeatherDescription(code: number): string {

@@ -87,9 +87,10 @@ export function estimateArrivalTime(
 	pauses: Pause[],
 	averageSpeedKmh = DEFAULT_AVERAGE_SPEED_KMH
 ): Date {
-	const pausedMinutes = pauses
-		.filter((pause) => pause.distanceKm <= distanceKm)
-		.reduce((sum, pause) => sum + pause.durationMinutes, 0);
+	let pausedMinutes = 0;
+	for (const pause of pauses) {
+		if (pause.distanceKm <= distanceKm) pausedMinutes += pause.durationMinutes;
+	}
 
 	return new Date(
 		startTime.getTime() + (distanceKm / averageSpeedKmh) * 3_600_000 + pausedMinutes * 60_000

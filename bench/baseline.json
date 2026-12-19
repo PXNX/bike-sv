@@ -1,0 +1,104 @@
+{
+	"generatedAt": "2026-12-19T00:42:48.332Z",
+	"commit": "",
+	"results": [
+		{
+			"name": "geo.cumulativeDistances (20k points)",
+			"opsPerSec": 1561.9216009071663,
+			"medianMs": 0.6402369999999991,
+			"p95Ms": 0.9018690000000049,
+			"iterations": 351
+		},
+		{
+			"name": "geo.calculateBounds (20k points)",
+			"opsPerSec": 23540.489642177996,
+			"medianMs": 0.04248000000001184,
+			"p95Ms": 0.09324600000002192,
+			"iterations": 500
+		},
+		{
+			"name": "gpx.summarizeElevation (20k points)",
+			"opsPerSec": 9176.332403466315,
+			"medianMs": 0.1089759999999842,
+			"p95Ms": 0.18539900000001808,
+			"iterations": 500
+		},
+		{
+			"name": "gpx.parseGPX (20k points)",
+			"opsPerSec": 172.9843132635223,
+			"medianMs": 5.780870999999934,
+			"p95Ms": 7.031948000000057,
+			"iterations": 43
+		},
+		{
+			"name": "weather.closestWeather (72 entries x 6)",
+			"opsPerSec": 875656.7425884336,
+			"medianMs": 0.0011419999999588981,
+			"p95Ms": 0.006992999999965832,
+			"iterations": 500
+		},
+		{
+			"name": "weather.buildRouteConditions (6 samples)",
+			"opsPerSec": 320924.26187654096,
+			"medianMs": 0.003115999999977248,
+			"p95Ms": 0.015147999999953754,
+			"iterations": 500
+		},
+		{
+			"name": "trip.planTrip (3 pauses)",
+			"opsPerSec": 1956947.162142872,
+			"medianMs": 0.0005110000000740911,
+			"p95Ms": 0.0024439999999685824,
+			"iterations": 500
+		},
+		{
+			"name": "trip.estimateArrivalTime (3 pauses)",
+			"opsPerSec": 11111111.111093145,
+			"medianMs": 0.00009000000000014552,
+			"p95Ms": 0.00020099999994727114,
+			"iterations": 500
+		},
+		{
+			"name": "analysis.summarizeWeather (24 entries)",
+			"opsPerSec": 3558718.861556158,
+			"medianMs": 0.00028099999997266423,
+			"p95Ms": 0.0010220000000344953,
+			"iterations": 500
+		},
+		{
+			"name": "analysis.analyzeTrip (20k route, 72 weather)",
+			"opsPerSec": 5400.18036602242,
+			"medianMs": 0.18517900000006193,
+			"p95Ms": 0.3103849999999966,
+			"iterations": 500
+		},
+		{
+			"name": "analysis.compareDepartures (8 options)",
+			"opsPerSec": 3784.7678234174346,
+			"medianMs": 0.26421700000003057,
+			"p95Ms": 0.44604099999992286,
+			"iterations": 500
+		},
+		{
+			"name": "clothing.getClothingRecommendations (24 entries)",
+			"opsPerSec": 359066.4272868393,
+			"medianMs": 0.002785000000017135,
+			"p95Ms": 0.008817000000021835,
+			"iterations": 500
+		},
+		{
+			"name": "map.fullRouteCoordinates (20k points) [A]",
+			"opsPerSec": 6495.1935567686805,
+			"medianMs": 0.15395999999998367,
+			"p95Ms": 0.4698049999999512,
+			"iterations": 500
+		},
+		{
+			"name": "elevation.fullElevationPath (20k points) [A]",
+			"opsPerSec": 353.20038399943604,
+			"medianMs": 2.831254000000172,
+			"p95Ms": 5.252075000000104,
+			"iterations": 76
+		}
+	]
+}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ElevationSummary, TrackPoint } from '$lib/domain/gpx';
+	import type { ElevationSummary, TrackPoint } from '#lib/domain/gpx';
 
 	interface Props {
 		points: TrackPoint[];
@@ -19,15 +19,51 @@
 		if (!elevation.hasElevation || totalKm === 0) return null;
 
 		const range = Math.max(elevation.max - elevation.min, 1);
-		const coords: [number, number][] = [];
+		const innerWidth = WIDTH - PADDING * 2;
+		const bucketWidth = innerWidth / WIDTH;
+
+		// One pixel column per bucket, keeping at most the lowest and highest
+		// elevation in it. That preserves peaks and valleys while turning 20k
+		// points into at most ~1200 path points.
+		const lowY = new Float64Array(WIDTH).fill(Infinity);
+		const highY = new Float64Array(WIDTH).fill(-Infinity);
+		const lowIndex = new Int32Array(WIDTH).fill(-1);
+		const highIndex = new Int32Array(WIDTH).fill(-1);
 
 		for (let i = 0; i < points.length; i++) {
 			const ele = points[i].ele;
 			if (ele === undefined || Number.isNaN(ele)) continue;
 
-			const x = PADDING + (cumulativeKm[i] / totalKm) * (WIDTH - PADDING * 2);
+			const x = PADDING + (cumulativeKm[i] / totalKm) * innerWidth;
 			const y = HEIGHT - PADDING - ((ele - elevation.min) / range) * (HEIGHT - PADDING * 2);
-			coords.push([x, y]);
+			const bucket = Math.min(WIDTH - 1, Math.max(0, Math.floor((x - PADDING) / bucketWidth)));
+
+			if (y < lowY[bucket]) {
+				lowY[bucket] = y;
+				lowIndex[bucket] = i;
+			}
+			if (y > highY[bucket]) {
+				highY[bucket] = y;
+				highIndex[bucket] = i;
+			}
+		}
+
+		const xAt = (index: number) => PADDING + (cumulativeKm[index] / totalKm) * innerWidth;
+		const coords: [number, number][] = [];
+
+		for (let bucket = 0; bucket < WIDTH; bucket++) {
+			const low = lowIndex[bucket];
+			const high = highIndex[bucket];
+			if (low === -1) continue;
+
+			// Emit in original x order so the path stays monotonic in x.
+			if (low === high) {
+				coords.push([xAt(low), lowY[bucket]]);
+			} else if (low < high) {
+				coords.push([xAt(low), lowY[bucket]], [xAt(high), highY[bucket]]);
+			} else {
+				coords.push([xAt(high), highY[bucket]], [xAt(low), lowY[bucket]]);
+			}
 		}
 
 		return coords.length >= 2 ? coords : null;

@@ -2,28 +2,40 @@
 <script lang="ts">
 	// sveaflet's map instance and events are not typed; `any` is confined to this boundary.
 	/* eslint-disable @typescript-eslint/no-explicit-any */
-	import { Map, TileLayer, Marker, Polyline } from 'sveaflet';
-	import { calculateBounds } from '$lib/domain/geo';
-	import type { TrackPoint } from '$lib/domain/gpx';
-	import type { Pause } from '$lib/domain/trip';
+	import { Map, TileLayer, Marker, Polyline, DivIcon } from 'sveaflet';
+	import { calculateBounds, type Bounds } from '#lib/domain/geo';
+	import { simplifyTrack, type TrackPoint } from '#lib/domain/gpx';
+	import type { Pause } from '#lib/domain/trip';
 
 	interface Props {
 		points: TrackPoint[];
 		cumulativeKm: number[];
 		pauses: Pause[];
+		bounds?: Bounds;
 		onPauseAdd?: (lat: number, lon: number, distanceKm: number) => void;
-		interactive?: boolean;
+		/** Whether clicking the map adds a pause. Panning and zooming always work. */
+		allowPauseAdd?: boolean;
 	}
 
-	let { points, cumulativeKm, pauses, onPauseAdd, interactive = true }: Props = $props();
+	let {
+		points,
+		cumulativeKm,
+		pauses,
+		bounds: providedBounds,
+		onPauseAdd,
+		allowPauseAdd = true
+	}: Props = $props();
 
 	let mapElement = $state<any>(null);
 	let mapInstance = $state<any>(null);
 
-	// Calculate map bounds in a single pass, then derive the center from them.
-	const routeBounds = $derived(points && points.length > 0 ? calculateBounds(points) : null);
+	// Use the bounds that came with the parsed GPX when available, and only
+	// calculate them from the points as a fallback.
+	const routeBounds = $derived(
+		providedBounds ?? (points && points.length > 0 ? calculateBounds(points) : null)
+	);
 
-	const bounds = $derived(
+	const boundsLatLng = $derived(
 		routeBounds
 			? ([
 					[routeBounds.minLat, routeBounds.minLon],
@@ -41,8 +53,11 @@
 			: ([51.505, -0.09] as [number, number])
 	);
 
-	// Route coordinates for polyline
-	const routeCoordinates = $derived(points.map((p) => [p.lat, p.lon] as [number, number]));
+	// Route coordinates for the polyline. Simplified, because the map cannot
+	// show sub-pixel detail and a 20k-point polyline is slow to render.
+	const routeCoordinates = $derived(
+		simplifyTrack(points).map((p) => [p.lat, p.lon] as [number, number])
+	);
 
 	// Handle map instance when it's ready
 	function handleMapReady(e: any) {
@@ -75,7 +90,7 @@
 
 	// Refit bounds when points change
 	$effect(() => {
-		if (bounds && mapInstance) {
+		if (boundsLatLng && mapInstance) {
 			const timeoutId = setTimeout(fitMapBounds, 100);
 			return () => clearTimeout(timeoutId);
 		}
@@ -87,7 +102,7 @@
 	}
 
 	function handleMapClick(e: MapClickEvent) {
-		if (!onPauseAdd || !interactive || points.length === 0) return;
+		if (!onPauseAdd || !allowPauseAdd || points.length === 0) return;
 
 		// Leaflet passes the event directly; other wrappers nest it in `detail`.
 		const detail = e.detail;
@@ -120,7 +135,8 @@
 </script>
 
 {#if points && points.length > 0}
-	<div class="h-full min-h-[400px] w-full overflow-hidden rounded-lg">
+	<!-- `isolate` keeps Leaflet's z-indexed panes below the sticky header. -->
+	<div class="isolate h-full w-full overflow-hidden rounded-lg">
 		<Map
 			bind:this={mapElement}
 			options={{
@@ -153,33 +169,39 @@
 
 			<!-- Start marker -->
 			<Marker latLng={[points[0].lat, points[0].lon]}>
-				<div class="marker-simple marker-start">
-					<div class="marker-dot"></div>
-					<div class="marker-label">Start</div>
-				</div>
+				<DivIcon options={{ className: '', iconSize: [24, 24], iconAnchor: [12, 12] }}>
+					<div class="marker-simple marker-start">
+						<div class="marker-dot"></div>
+						<div class="marker-label">Start</div>
+					</div>
+				</DivIcon>
 			</Marker>
 
 			<!-- End marker -->
 			<Marker latLng={[points[points.length - 1].lat, points[points.length - 1].lon]}>
-				<div class="marker-simple marker-end">
-					<div class="marker-dot"></div>
-					<div class="marker-label">Finish</div>
-				</div>
+				<DivIcon options={{ className: '', iconSize: [24, 24], iconAnchor: [12, 12] }}>
+					<div class="marker-simple marker-end">
+						<div class="marker-dot"></div>
+						<div class="marker-label">Finish</div>
+					</div>
+				</DivIcon>
 			</Marker>
 
 			<!-- Pause markers -->
 			{#each pauses as pause, i (i)}
 				<Marker latLng={[pause.point.lat, pause.point.lon]}>
-					<div class="marker-simple marker-pause">
-						<div class="marker-dot">{i + 1}</div>
-						<div class="marker-label">Pause {i + 1}</div>
-					</div>
+					<DivIcon options={{ className: '', iconSize: [22, 22], iconAnchor: [11, 11] }}>
+						<div class="marker-simple marker-pause">
+							<div class="marker-dot">{i + 1}</div>
+							<div class="marker-label">Pause {i + 1}</div>
+						</div>
+					</DivIcon>
 				</Marker>
 			{/each}
 		</Map>
 	</div>
 {:else}
-	<div class="bg-base-200 flex h-full min-h-[400px] items-center justify-center rounded-lg">
+	<div class="bg-base-200 flex h-full min-h-[200px] items-center justify-center rounded-lg">
 		<p class="text-sm opacity-50">No route data available</p>
 	</div>
 {/if}

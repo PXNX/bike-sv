@@ -1,6 +1,12 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { buildRouteConditions, closestWeather, windComponent, type WeatherData } from './weather';
+import {
+	buildRouteConditions,
+	closestWeather,
+	weatherWindow,
+	windComponent,
+	type WeatherData
+} from './weather';
 
 const entry = (hour: number, overrides: Partial<WeatherData> = {}): WeatherData => ({
 	time: new Date(`2026-06-01T${String(hour).padStart(2, '0')}:00:00`),
@@ -39,6 +45,54 @@ describe('closestWeather', () => {
 		expect(closestWeather(weather, new Date('2026-06-01T09:20:00'))?.time.getHours()).toBe(9);
 		expect(closestWeather(weather, new Date('2026-06-01T09:50:00'))?.time.getHours()).toBe(10);
 		expect(closestWeather([], new Date())).toBeUndefined();
+	});
+
+	test('clamps to the ends of the forecast', () => {
+		const weather = [entry(8), entry(9), entry(10)];
+		expect(closestWeather(weather, new Date('2026-06-01T05:00:00'))?.time.getHours()).toBe(8);
+		expect(closestWeather(weather, new Date('2026-06-01T23:00:00'))?.time.getHours()).toBe(10);
+	});
+
+	test('prefers the earlier entry on a tie', () => {
+		const weather = [entry(8), entry(9), entry(10)];
+		expect(closestWeather(weather, new Date('2026-06-01T09:30:00'))?.time.getHours()).toBe(9);
+	});
+
+	test('prefers the first of duplicate timestamps', () => {
+		const first = entry(9, { temperature: 1 });
+		const second = entry(9, { temperature: 2 });
+		expect(closestWeather([first, second], new Date('2026-06-01T09:30:00'))).toBe(first);
+	});
+
+	test('handles unsorted forecasts like a linear scan', () => {
+		const weather = [entry(10), entry(8), entry(9)];
+		expect(closestWeather(weather, new Date('2026-06-01T08:40:00'))?.time.getHours()).toBe(9);
+		expect(closestWeather(weather, new Date('2026-06-01T10:10:00'))?.time.getHours()).toBe(10);
+	});
+});
+
+describe('weatherWindow', () => {
+	const weather = [entry(8), entry(9), entry(10), entry(11), entry(12)];
+
+	test('keeps both ends of the window', () => {
+		expect(weatherWindow(weather, weather[1].time, weather[3].time)).toEqual([
+			weather[1],
+			weather[2],
+			weather[3]
+		]);
+	});
+
+	test('handles empty input and inverted windows', () => {
+		expect(weatherWindow([], new Date(), new Date())).toEqual([]);
+		expect(weatherWindow(weather, weather[3].time, weather[1].time)).toEqual([]);
+	});
+
+	test('falls back to a filter for unsorted forecasts', () => {
+		const unsorted = [entry(11), entry(9), entry(12), entry(8)];
+		expect(weatherWindow(unsorted, unsorted[1].time, unsorted[0].time)).toEqual([
+			unsorted[0],
+			unsorted[1]
+		]);
 	});
 });
 

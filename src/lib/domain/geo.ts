@@ -41,14 +41,33 @@ export function bearing(a: LatLon, b: LatLon): number {
 	return (Math.atan2(y, x) * RAD_TO_DEG + 360) % 360;
 }
 
-/** Distance in km from the first point for each point, as a prefix sum. */
+/**
+ * Distance in km from the first point for each point, as a prefix sum.
+ * The haversine math is inlined so each point's latitude cosine is computed
+ * once and reused for both of its segments.
+ */
 export function cumulativeDistances(points: LatLon[]): number[] {
 	const cumulative = new Array<number>(points.length);
-	let total = 0;
+	if (points.length === 0) return cumulative;
 
-	for (let i = 0; i < points.length; i++) {
-		if (i > 0) total += haversineDistance(points[i - 1], points[i]);
+	let total = 0;
+	let previous = points[0];
+	let previousCosLat = Math.cos(previous.lat * DEG_TO_RAD);
+	cumulative[0] = 0;
+
+	for (let i = 1; i < points.length; i++) {
+		const point = points[i];
+		const cosLat = Math.cos(point.lat * DEG_TO_RAD);
+
+		const sinLat = Math.sin(((point.lat - previous.lat) * DEG_TO_RAD) / 2);
+		const sinLon = Math.sin(((point.lon - previous.lon) * DEG_TO_RAD) / 2);
+		const h = sinLat * sinLat + previousCosLat * cosLat * sinLon * sinLon;
+
+		total += 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 		cumulative[i] = total;
+
+		previous = point;
+		previousCosLat = cosLat;
 	}
 
 	return cumulative;

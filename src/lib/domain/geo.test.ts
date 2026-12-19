@@ -49,6 +49,16 @@ describe('cumulativeDistances', () => {
 		expect(cumulativeDistances([])).toEqual([]);
 		expect(cumulativeDistances([munich])).toEqual([0]);
 	});
+
+	test('matches the per-segment haversine sum exactly', () => {
+		const points = [munich, { lat: 48.8, lon: 12.1 }, berlin, { lat: 53.55, lon: 9.99 }];
+		const cumulative = cumulativeDistances(points);
+		let total = 0;
+		for (let i = 1; i < points.length; i++) {
+			total += haversineDistance(points[i - 1], points[i]);
+			expect(cumulative[i]).toBe(total);
+		}
+	});
 });
 
 describe('calculateBounds', () => {

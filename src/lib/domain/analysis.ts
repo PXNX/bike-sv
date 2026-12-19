@@ -2,6 +2,7 @@ import type { ParsedGPX } from './gpx';
 import { planTrip, type Pause, type TripPlan } from './trip';
 import {
 	buildRouteConditions,
+	weatherWindow,
 	type RouteCondition,
 	type SunTimes,
 	type WeatherData
@@ -64,7 +65,7 @@ export function analyzeTrip(input: TripAnalysisInput): TripAnalysis {
 		averageSpeedKmh
 	});
 
-	const windowWeather = weather.filter((w) => w.time >= startTime && w.time <= plan.arrival);
+	const windowWeather = weatherWindow(weather, startTime, plan.arrival);
 
 	const daylightStart = Math.max(startTime.getTime(), sun.sunrise.getTime());
 	const daylightEnd = Math.min(plan.arrival.getTime(), sun.sunset.getTime());
@@ -161,7 +162,7 @@ export function compareDepartures({
 	for (let i = 0; i < count; i++) {
 		const departure = new Date(from.getTime() + i * stepMinutes * MINUTE);
 		const plan = planTrip(gpx.totalDistanceKm, departure, pauses, averageSpeedKmh, endPoint);
-		const entries = weather.filter((w) => w.time >= departure && w.time <= plan.arrival);
+		const entries = weatherWindow(weather, departure, plan.arrival);
 		if (entries.length === 0) continue;
 
 		let temperatureSum = 0;

@@ -65,6 +65,20 @@ describe('analyzeTrip', () => {
 		expect(analysis.daylight.arrivesAfterSunset).toBe(true);
 		expect(analysis.daylight.daylightMinutes).toBe(120); // 18:00-20:00
 	});
+
+	test('keeps the forecast order for unsorted weather', () => {
+		const shuffled = [hour(12), hour(10), hour(11), hour(13), hour(9)];
+		const analysis = analyzeTrip({
+			gpx: makeGpx(100),
+			startTime: new Date(2026, 5, 1, 10),
+			pauses: [],
+			averageSpeedKmh: 20,
+			weather: shuffled,
+			sun
+		});
+
+		expect(analysis.windowWeather.map((w) => w.time.getHours())).toEqual([12, 10, 11, 13]);
+	});
 });
 
 describe('summarizeWeather', () => {

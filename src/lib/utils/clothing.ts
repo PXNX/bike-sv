@@ -1,5 +1,5 @@
 // src/lib/utils/clothing.ts
-import type { WeatherData, SunTimes } from '$lib/domain/weather';
+import type { WeatherData, SunTimes } from '#lib/domain/weather';
 
 export interface ClothingRecommendation {
 	category: string;
@@ -13,10 +13,21 @@ export function getClothingRecommendations(
 	tripStart: Date,
 	tripEnd: Date
 ): ClothingRecommendation[] {
-	const avgTemp = weather.reduce((sum, w) => sum + w.temperature, 0) / weather.length;
-	const minTemp = Math.min(...weather.map((w) => w.temperature));
-	const maxWind = Math.max(...weather.map((w) => w.windSpeed));
-	const totalPrecip = weather.reduce((sum, w) => sum + w.precipitation, 0);
+	// One pass for the aggregates: spreading 20k temperatures into Math.min
+	// would also risk a call-stack overflow.
+	let temperatureSum = 0;
+	let minTemp = Infinity;
+	let maxWind = -Infinity;
+	let totalPrecip = 0;
+
+	for (const entry of weather) {
+		temperatureSum += entry.temperature;
+		if (entry.temperature < minTemp) minTemp = entry.temperature;
+		if (entry.windSpeed > maxWind) maxWind = entry.windSpeed;
+		totalPrecip += entry.precipitation;
+	}
+
+	const avgTemp = temperatureSum / weather.length;
 
 	// Analyze weather conditions
 	const hasRain = weather.some((w) => w.weatherCode >= 61 && w.weatherCode <= 65);
