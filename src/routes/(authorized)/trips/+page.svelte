@@ -1,26 +1,26 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { parseGPX, type ParsedGPX } from '$lib/domain/gpx';
-	import { pointAtDistance } from '$lib/domain/geo';
-	import { DEFAULT_AVERAGE_SPEED_KMH, planTrip, type Pause } from '$lib/domain/trip';
-	import { analyzeTrip, compareDepartures, type TripAnalysis } from '$lib/domain/analysis';
-	import { fetchRouteWeather, type RouteWeather } from '$lib/domain/weather';
-	import { getClothingRecommendations } from '$lib/utils/clothing';
+	import { parseGPX, type ParsedGPX } from '#lib/domain/gpx';
+	import { pointAtDistance } from '#lib/domain/geo';
+	import { DEFAULT_AVERAGE_SPEED_KMH, planTrip, type Pause } from '#lib/domain/trip';
+	import { analyzeTrip, compareDepartures, type TripAnalysis } from '#lib/domain/analysis';
+	import { fetchRouteWeather, type RouteWeather } from '#lib/domain/weather';
+	import { getClothingRecommendations } from '#lib/utils/clothing';
 
-	import TripUploadForm from '$lib/components/TripUploadForm.svelte';
-	import TripMap from '$lib/components/TripMap.svelte';
-	import ElevationProfile from '$lib/components/ElevationProfile.svelte';
-	import RideSummary from '$lib/components/RideSummary.svelte';
-	import DepartureComparison from '$lib/components/DepartureComparison.svelte';
-	import RouteConditions from '$lib/components/RouteConditions.svelte';
-	import SunChart from '$lib/components/SunChart.svelte';
-	import PauseList from '$lib/components/PauseList.svelte';
-	import ClothingRecommendations from '$lib/components/ClothingRecommendations.svelte';
-	import TripTimeline from '$lib/components/TripTimeline.svelte';
-	import WeatherForecast from '$lib/components/WeatherForecast.svelte';
-	import SavedTripsList from '$lib/components/SavedTripsList.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
+	import TripUploadForm from '#lib/components/TripUploadForm.svelte';
+	import TripMap from '#lib/components/TripMap.svelte';
+	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
+	import RideSummary from '#lib/components/RideSummary.svelte';
+	import DepartureComparison from '#lib/components/DepartureComparison.svelte';
+	import RouteConditions from '#lib/components/RouteConditions.svelte';
+	import SunChart from '#lib/components/SunChart.svelte';
+	import PauseList from '#lib/components/PauseList.svelte';
+	import ClothingRecommendations from '#lib/components/ClothingRecommendations.svelte';
+	import TripTimeline from '#lib/components/TripTimeline.svelte';
+	import WeatherForecast from '#lib/components/WeatherForecast.svelte';
+	import SavedTripsList from '#lib/components/SavedTripsList.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 
 	import type { PageData } from './$types';
 
@@ -46,7 +46,7 @@
 	let saving = $state(false);
 	let errorMessage = $state('');
 	let showPauses = $state(true);
-	let showTrips = $state(false);
+	let showTrips = $state(true);
 	let showClothing = $state(true);
 	let showTimeline = $state(false);
 	let showWeather = $state(false);
@@ -95,19 +95,43 @@
 		const file = target.files?.[0];
 		if (!file) return;
 
-		gpxFile = file;
-		gpxData = parseGPX(await file.text());
+		errorMessage = '';
 
-		// A new route invalidates the previous analysis and its cached weather.
-		weatherCache.clear();
-		analyzedKey = '';
+		try {
+			const parsed = parseGPX(await file.text());
+			if (parsed.points.length === 0) throw new Error('No track points found in this GPX file');
+
+			gpxFile = file;
+			gpxData = parsed;
+
+			// A new route invalidates the previous analysis and its cached weather.
+			weatherCache.clear();
+			analyzedKey = '';
+			weather = null;
+			analysis = null;
+
+			tripName = file.name.replace('.gpx', '');
+			const now = new Date();
+			// Local date, not UTC: toISOString() would show yesterday east of UTC.
+			startDate = now.toLocaleDateString('sv-SE');
+			startTime = now.toTimeString().slice(0, 5);
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : 'Could not read the GPX file';
+		} finally {
+			// Reset the input so choosing the same file again fires `change`.
+			target.value = '';
+		}
+	}
+
+	function resetTrip() {
+		gpxFile = null;
+		gpxData = null;
+		pauses = [];
 		weather = null;
 		analysis = null;
-
-		tripName = file.name.replace('.gpx', '');
-		const now = new Date();
-		startDate = now.toISOString().split('T')[0];
-		startTime = now.toTimeString().slice(0, 5);
+		analyzedKey = '';
+		weatherCache.clear();
+		errorMessage = '';
 	}
 
 	function addPause(lat: number, lon: number, distanceKm: number) {
@@ -201,34 +225,48 @@
 	}
 
 	async function saveTrip() {
-		if (!gpxData || !tripStartDateTime || !tripName) return;
+		if (!gpxData || !tripStartDateTime || !tripName || !gpxFile) return;
 
 		saving = true;
+		errorMessage = '';
 
-		const formData = new FormData();
-		formData.append('name', tripName);
-		formData.append('gpxData', await gpxFile!.text());
-		formData.append('startTime', tripStartDateTime.toISOString());
-		formData.append(
-			'pauses',
-			JSON.stringify(
-				pauses.map((p) => ({
-					lat: p.point.lat,
-					lon: p.point.lon,
-					durationMinutes: p.durationMinutes,
-					distanceKm: p.distanceKm
-				}))
-			)
-		);
-		formData.append('isPublic', isPublic.toString());
+		try {
+			const formData = new FormData();
+			formData.append('name', tripName);
+			formData.append('gpxData', await gpxFile.text());
+			formData.append('startTime', tripStartDateTime.toISOString());
+			formData.append(
+				'pauses',
+				JSON.stringify(
+					pauses.map((p) => ({
+						lat: p.point.lat,
+						lon: p.point.lon,
+						durationMinutes: p.durationMinutes,
+						distanceKm: p.distanceKm
+					}))
+				)
+			);
+			formData.append('isPublic', isPublic.toString());
 
-		const response = await fetch('?/saveTrip', { method: 'POST', body: formData });
+			const response = await fetch('?/saveTrip', { method: 'POST', body: formData });
 
-		if (response.redirected) {
-			window.location.href = response.url;
+			if (!response.ok) {
+				const body = await response.json().catch(() => null);
+				throw new Error(body?.data?.error ?? `Save failed (${response.status})`);
+			}
+
+			// The action redirects to the saved trip; follow it client-side instead
+			// of reloading the whole app. The URL comes from the server, so there
+			// is no static route id to resolve.
+			if (response.redirected) {
+				// eslint-disable-next-line svelte/no-navigation-without-resolve
+				await goto(response.url);
+			}
+		} catch (err) {
+			errorMessage = err instanceof Error ? err.message : 'Could not save the trip';
+		} finally {
+			saving = false;
 		}
-
-		saving = false;
 	}
 
 	// Recompute whenever an input changes; pauses are debounced while editing.
@@ -292,10 +330,12 @@
 			{saving}
 			onSave={saveTrip}
 			onFileUpload={handleFileUpload}
+			onReset={resetTrip}
 		/>
 
 		{#if loading}
-			<progress class="progress progress-primary mt-4 w-full"></progress>
+			<progress class="progress progress-primary mt-4 w-full" aria-label="Analyzing route"
+			></progress>
 		{/if}
 
 		{#if errorMessage}
@@ -318,6 +358,7 @@
 							<TripMap
 								points={gpxData.points}
 								cumulativeKm={gpxData.cumulativeKm}
+								bounds={gpxData.bounds}
 								{pauses}
 								onPauseAdd={addPause}
 							/>
@@ -365,15 +406,7 @@
 				/>
 
 				{#if weather?.sun && tripEndTime && tripStartDateTime}
-					<div class="card bg-base-100 border-base-300 border">
-						<div class="card-body p-4">
-							<SunChart
-								sunTimes={weather.sun}
-								tripStart={tripStartDateTime}
-								tripEnd={tripEndTime}
-							/>
-						</div>
-					</div>
+					<SunChart sunTimes={weather.sun} tripStart={tripStartDateTime} tripEnd={tripEndTime} />
 				{:else if !loading}
 					<div class="card bg-base-100 border-base-300 border">
 						<div class="card-body p-4">

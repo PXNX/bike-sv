@@ -4,7 +4,7 @@
 	import IconChevronUp from '~icons/fluent/chevron-up-20-regular';
 	import IconDelete from '~icons/fluent/delete-20-regular';
 	import FluentEmojiCoffee from '~icons/fluent-emoji/hot-beverage';
-	import type { Pause } from '$lib/domain/trip';
+	import type { Pause } from '#lib/domain/trip';
 
 	interface Props {
 		pauses: Pause[];
@@ -20,11 +20,16 @@
 <div class="card bg-base-100 border-base-300 border">
 	<div class="card-body p-4">
 		{#if onToggle}
-			<button onclick={onToggle} class="flex w-full items-center justify-between text-left">
-				<h2 class="card-title flex items-center gap-2 text-base md:text-lg">
+			<button
+				onclick={onToggle}
+				class="flex w-full items-center justify-between text-left"
+				aria-expanded={expanded}
+				aria-controls="pause-list-panel"
+			>
+				<span class="card-title flex items-center gap-2 text-base md:text-lg">
 					<FluentEmojiCoffee class="text-xl" />
 					Pauses ({pauses.length})
-				</h2>
+				</span>
 				{#if expanded}
 					<IconChevronUp class="text-xl" />
 				{:else}
@@ -39,7 +44,7 @@
 		{/if}
 
 		{#if expanded}
-			<div class="mt-3 space-y-3">
+			<div id="pause-list-panel" class="mt-3 space-y-3">
 				{#if pauses.length === 0}
 					<p class="py-4 text-center text-sm opacity-50">
 						No pauses added yet. Click on the map to add a pause.
@@ -61,12 +66,12 @@
 											type="number"
 											min="1"
 											max="120"
-											aria-label="Pause duration in minutes"
+											aria-label={`Pause ${i + 1} duration in minutes`}
 											value={pause.durationMinutes}
 											oninput={(e) => {
 												const val = parseInt(e.currentTarget.value);
-												if (!isNaN(val) && val > 0) {
-													onUpdateDuration(i, val);
+												if (!isNaN(val)) {
+													onUpdateDuration(i, Math.min(120, Math.max(1, val)));
 												}
 											}}
 											class="input input-sm input-bordered field-sizing-content min-w-16 text-center"
@@ -80,7 +85,7 @@
 										<button
 											onclick={() => onRemove(i)}
 											class="btn btn-ghost btn-sm btn-square"
-											aria-label="Remove pause"
+											aria-label={`Remove pause ${i + 1}`}
 										>
 											<IconDelete class="text-lg" />
 										</button>

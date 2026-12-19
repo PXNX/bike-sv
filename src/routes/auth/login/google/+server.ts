@@ -1,7 +1,8 @@
 // src/routes/auth/login/google/+server.ts
 import { redirect } from '@sveltejs/kit';
 import { generateState, generateCodeVerifier } from 'arctic';
-import { google } from '$lib/server/auth';
+import { google } from '#lib/server/auth';
+import { safeRedirectTarget } from '#lib/server/redirect';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
@@ -9,8 +10,8 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 	const randomState = generateState();
 	const codeVerifier = generateCodeVerifier();
 
-	// Get the 'next' parameter to redirect after login
-	const next = url.searchParams.get('next') || '/';
+	// Get the 'next' parameter to redirect after login (same-site paths only)
+	const next = safeRedirectTarget(url.searchParams.get('next'));
 
 	// Encode the redirect URL into the state parameter
 	// Format: randomState|redirectUrl

@@ -1,7 +1,7 @@
 <!-- src/lib/components/TripUploadForm.svelte -->
 <script lang="ts">
 	import IconSave from '~icons/fluent/save-20-regular';
-	import type { ParsedGPX } from '$lib/domain/gpx';
+	import type { ParsedGPX } from '#lib/domain/gpx';
 
 	interface Props {
 		gpxData: ParsedGPX | null;
@@ -13,6 +13,7 @@
 		saving: boolean;
 		onSave: () => void;
 		onFileUpload: (e: Event) => void;
+		onReset?: () => void;
 	}
 
 	let {
@@ -24,54 +25,73 @@
 		isPublic = $bindable(),
 		saving,
 		onSave,
-		onFileUpload
+		onFileUpload,
+		onReset
 	}: Props = $props();
 </script>
 
 <div class="card bg-base-100 border-base-300 border">
 	<div class="card-body p-4">
-		<h2 class="card-title mb-2 text-base md:text-lg">Trip Settings</h2>
+		<div class="mb-2 flex items-center justify-between gap-2">
+			<h2 class="card-title text-base md:text-lg">Trip Settings</h2>
+			{#if gpxData && onReset}
+				<button class="btn btn-ghost btn-xs" onclick={onReset}>Start over</button>
+			{/if}
+		</div>
 
 		<div class="grid grid-cols-1 gap-3">
-			<fieldset class="fieldset">
-				<legend class="fieldset-legend">GPX File</legend>
+			<div>
+				<label class="label" for="gpx-file">GPX File</label>
 				<input
+					id="gpx-file"
 					type="file"
 					accept=".gpx"
 					onchange={onFileUpload}
 					class="file-input file-input-bordered file-input-sm w-full"
 				/>
-			</fieldset>
+			</div>
 
 			{#if gpxData}
-				<fieldset class="fieldset">
-					<legend class="fieldset-legend">Trip Name</legend>
+				<div>
+					<label class="label" for="trip-name">Trip Name</label>
 					<input
+						id="trip-name"
 						type="text"
 						bind:value={tripName}
 						class="input input-bordered input-sm"
 						placeholder="My bike trip"
 					/>
-				</fieldset>
-
-				<div class="grid grid-cols-2 gap-2">
-					<fieldset class="fieldset">
-						<legend class="fieldset-legend">Start Date</legend>
-						<input type="date" bind:value={startDate} class="input input-bordered input-sm" />
-					</fieldset>
-
-					<fieldset class="fieldset">
-						<legend class="fieldset-legend">Start Time</legend>
-						<input type="time" bind:value={startTime} class="input input-bordered input-sm" />
-					</fieldset>
 				</div>
 
-				<fieldset class="fieldset">
-					<legend class="fieldset-legend">
+				<div class="grid grid-cols-2 gap-2">
+					<div>
+						<label class="label" for="trip-start-date">Start Date</label>
+						<input
+							id="trip-start-date"
+							type="date"
+							bind:value={startDate}
+							class="input input-bordered input-sm"
+						/>
+					</div>
+
+					<div>
+						<label class="label" for="trip-start-time">Start Time</label>
+						<input
+							id="trip-start-time"
+							type="time"
+							bind:value={startTime}
+							class="input input-bordered input-sm"
+						/>
+					</div>
+				</div>
+
+				<div>
+					<label class="label" for="trip-average-speed">
 						Average speed
 						<span class="font-mono opacity-60">{averageSpeed} km/h</span>
-					</legend>
+					</label>
 					<input
+						id="trip-average-speed"
 						type="range"
 						min="8"
 						max="35"
@@ -79,7 +99,7 @@
 						bind:value={averageSpeed}
 						class="range range-primary range-sm"
 					/>
-				</fieldset>
+				</div>
 
 				<label class="label cursor-pointer justify-start gap-2 py-2">
 					<input type="checkbox" bind:checked={isPublic} class="checkbox checkbox-sm" />
@@ -88,7 +108,7 @@
 
 				<button
 					onclick={onSave}
-					disabled={saving || !tripName}
+					disabled={saving || !tripName || !startDate || !startTime}
 					class="btn btn-primary btn-sm w-full"
 				>
 					<IconSave />

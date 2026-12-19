@@ -13,8 +13,8 @@
 	import FluentEmojiDroplet from '~icons/fluent-emoji/droplet';
 	import FluentEmojiDashingAway from '~icons/fluent-emoji/dashing-away';
 
-	import { formatTime } from '$lib/domain/trip';
-	import { getWeatherDescription, type WeatherData } from '$lib/domain/weather';
+	import { formatTime } from '#lib/domain/trip';
+	import { getWeatherDescription, type WeatherData } from '#lib/domain/weather';
 
 	interface Props {
 		weatherData: WeatherData[];
@@ -23,6 +23,9 @@
 	}
 
 	let { weatherData, expanded = false, onToggle }: Props = $props();
+
+	// Without a toggle the section cannot be collapsed, so show it open.
+	const open = $derived(!onToggle || expanded);
 
 	function getWeatherIcon(code: number) {
 		if (code === 0 || code === 1) return IconWeatherSunny;
@@ -58,12 +61,17 @@
 <div class="card bg-base-100 border-base-300 border">
 	<div class="card-body p-4">
 		{#if onToggle}
-			<button onclick={onToggle} class="flex w-full items-center justify-between text-left">
-				<h2 class="card-title flex items-center gap-2 text-base md:text-lg">
+			<button
+				onclick={onToggle}
+				class="flex w-full items-center justify-between text-left"
+				aria-expanded={open}
+				aria-controls="weather-forecast-panel"
+			>
+				<span class="card-title flex items-center gap-2 text-base md:text-lg">
 					<IconTemperature class="text-orange-500" />
 					Weather Forecast
-				</h2>
-				{#if expanded}
+				</span>
+				{#if open}
 					<IconChevronUp class="text-xl" />
 				{:else}
 					<IconChevronDown class="text-xl" />
@@ -76,8 +84,11 @@
 			</h2>
 		{/if}
 
-		{#if expanded}
-			<div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+		{#if open}
+			<div
+				id="weather-forecast-panel"
+				class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+			>
 				{#each weatherData as weather, i (i)}
 					{@const WeatherIcon = getWeatherIcon(weather.weatherCode)}
 					<div

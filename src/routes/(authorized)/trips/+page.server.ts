@@ -1,6 +1,6 @@
 // src/routes/trips/+page.server.ts
-import { db } from '$lib/server/db';
-import { trips, pauses } from '$lib/server/schema';
+import { db } from '#lib/server/db';
+import { trips, pauses } from '#lib/server/schema';
 import { desc, eq } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { fail, redirect } from '@sveltejs/kit';

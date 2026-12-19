@@ -1,8 +1,8 @@
 // src/routes/trips/[id]/+page.server.ts
-import { db } from '$lib/server/db';
-import { trips, pauses } from '$lib/server/schema';
+import { db } from '#lib/server/db';
+import { trips, pauses } from '#lib/server/schema';
 import { eq } from 'drizzle-orm';
-import { error } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
@@ -19,6 +19,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 	const canView = trip.isPublic === 1 || (user && trip.userId === user.id);
 
 	if (!canView) {
+		// Anonymous visitors get a chance to sign in; signed-in users are simply
+		// not allowed to see someone else's private trip.
+		if (!user) throw redirect(302, `/auth/login?next=/trips/${params.id}`);
 		throw error(403, 'This trip is private');
 	}
 

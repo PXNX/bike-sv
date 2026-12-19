@@ -1,7 +1,7 @@
 <!-- src/lib/components/SunChart.svelte -->
 <script lang="ts">
-	import type { SunTimes } from '$lib/domain/weather';
-	import { formatTime } from '$lib/domain/trip';
+	import type { SunTimes } from '#lib/domain/weather';
+	import { formatTime } from '#lib/domain/trip';
 	import { SvelteDate } from 'svelte/reactivity';
 
 	interface Props {
@@ -22,9 +22,10 @@
 	// SVG dimensions
 	const SVG_WIDTH = 400;
 	const SVG_HEIGHT = 120;
-	const NIGHT_WIDTH = 80;
-	const DAY_START_X = NIGHT_WIDTH;
-	const DAY_END_X = SVG_WIDTH - NIGHT_WIDTH;
+	const X_MIN = 20;
+	const X_MAX = SVG_WIDTH - 20;
+	const DAY_Y = 90;
+	const PEAK_Y = 20;
 
 	// Calculate day boundaries
 	const dayStart = $derived.by(() => {
@@ -35,22 +36,25 @@
 
 	const dayDuration = 24 * 60 * 60 * 1000;
 
+	// One shared 24h scale for sun markers, day band and trip bar, so they
+	// always line up with each other.
+	function xFor(time: Date): number {
+		return X_MIN + ((time.getTime() - dayStart.getTime()) / dayDuration) * (X_MAX - X_MIN);
+	}
+
+	const sunriseX = $derived(xFor(sunTimes.sunrise));
+	const sunsetX = $derived(xFor(sunTimes.sunset));
+
 	// Sun arc path
 	const sunPath = $derived.by(() => {
-		const startX = 100;
-		const endX = 300;
-		const y = 90;
-		const peakY = 20;
-		const midX = (startX + endX) / 2;
-		return `M ${startX} ${y} Q ${midX} ${peakY} ${endX} ${y}`;
+		const midX = (sunriseX + sunsetX) / 2;
+		return `M ${sunriseX} ${DAY_Y} Q ${midX} ${PEAK_Y} ${sunsetX} ${DAY_Y}`;
 	});
 
 	// Trip bar coordinates
 	const tripBar = $derived.by(() => {
-		const startPercent = (tripStart.getTime() - dayStart.getTime()) / dayDuration;
-		const endPercent = (tripEnd.getTime() - dayStart.getTime()) / dayDuration;
-		const startX = 20 + startPercent * (SVG_WIDTH - 40);
-		const endX = 20 + endPercent * (SVG_WIDTH - 40);
+		const startX = xFor(tripStart);
+		const endX = xFor(tripEnd);
 		const width = Math.max(endX - startX, 2);
 
 		return { startX, endX, width };
@@ -113,13 +117,13 @@
 			preserveAspectRatio="xMidYMid meet"
 		>
 			<!-- Night background left -->
-			<rect x="0" y="0" width={NIGHT_WIDTH} height={SVG_HEIGHT} fill="currentColor" opacity="0.1" />
+			<rect x="0" y="0" width={sunriseX} height={SVG_HEIGHT} fill="currentColor" opacity="0.1" />
 
 			<!-- Night background right -->
 			<rect
-				x={DAY_END_X}
+				x={sunsetX}
 				y="0"
-				width={NIGHT_WIDTH}
+				width={SVG_WIDTH - sunsetX}
 				height={SVG_HEIGHT}
 				fill="currentColor"
 				opacity="0.1"
@@ -127,30 +131,30 @@
 
 			<!-- Day background -->
 			<rect
-				x={DAY_START_X}
+				x={sunriseX}
 				y="0"
-				width={DAY_END_X - DAY_START_X}
+				width={sunsetX - sunriseX}
 				height={SVG_HEIGHT}
 				fill="#7dd3fc"
 				opacity="0.15"
 			/>
 
-			<!-- Dawn marker -->
+			<!-- Sunrise marker -->
 			<line
-				x1={DAY_START_X}
+				x1={sunriseX}
 				y1="10"
-				x2={DAY_START_X}
+				x2={sunriseX}
 				y2="110"
 				stroke="currentColor"
 				opacity="0.2"
 				stroke-width="1"
 			/>
 
-			<!-- Dusk marker -->
+			<!-- Sunset marker -->
 			<line
-				x1={DAY_END_X}
+				x1={sunsetX}
 				y1="10"
-				x2={DAY_END_X}
+				x2={sunsetX}
 				y2="110"
 				stroke="currentColor"
 				opacity="0.2"
@@ -161,11 +165,11 @@
 			<path d={sunPath} stroke="#fbbf24" stroke-width="3" fill="none" />
 
 			<!-- Sunrise marker -->
-			<circle cx="100" cy="90" r="6" fill="#fbbf24" />
+			<circle cx={sunriseX} cy={DAY_Y} r="6" fill="#fbbf24" />
 			<line
-				x1="100"
-				y1="95"
-				x2="100"
+				x1={sunriseX}
+				y1={DAY_Y + 5}
+				x2={sunriseX}
 				y2="110"
 				stroke="currentColor"
 				opacity="0.3"
@@ -173,11 +177,11 @@
 			/>
 
 			<!-- Sunset marker -->
-			<circle cx="300" cy="90" r="6" fill="#fb923c" />
+			<circle cx={sunsetX} cy={DAY_Y} r="6" fill="#fb923c" />
 			<line
-				x1="300"
-				y1="95"
-				x2="300"
+				x1={sunsetX}
+				y1={DAY_Y + 5}
+				x2={sunsetX}
 				y2="110"
 				stroke="currentColor"
 				opacity="0.3"
@@ -185,8 +189,8 @@
 			/>
 
 			<!-- Solar noon indicator -->
-			<circle cx="200" cy="20" r="12" fill="#fbbf24" opacity="0.8" />
-			<circle cx="200" cy="20" r="16" fill="#fbbf24" opacity="0.3" />
+			<circle cx={(sunriseX + sunsetX) / 2} cy={PEAK_Y} r="12" fill="#fbbf24" opacity="0.8" />
+			<circle cx={(sunriseX + sunsetX) / 2} cy={PEAK_Y} r="16" fill="#fbbf24" opacity="0.3" />
 
 			<!-- Trip duration bar -->
 			<rect

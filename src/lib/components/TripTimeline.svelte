@@ -6,8 +6,8 @@
 	import FluentEmojiCoffee from '~icons/fluent-emoji/hot-beverage';
 	import FluentEmojiFlag from '~icons/fluent-emoji/chequered-flag';
 	import IconNavigation from '~icons/fluent/navigation-20-filled';
-	import { formatTime } from '$lib/domain/trip';
-	import type { TripSegment, Pause } from '$lib/domain/trip';
+	import { formatTime } from '#lib/domain/trip';
+	import type { TripSegment, Pause } from '#lib/domain/trip';
 
 	interface Props {
 		segments: TripSegment[];
@@ -18,17 +18,29 @@
 	}
 
 	let { segments, pauses, tripStart, expanded = false, onToggle }: Props = $props();
+
+	// Without a toggle the section cannot be collapsed, so show it open.
+	const open = $derived(!onToggle || expanded);
+
+	// planTrip sorts pauses by distance, so the timeline must pair segments
+	// with the same order rather than the creation order.
+	const sortedPauses = $derived(pauses.toSorted((a, b) => a.distanceKm - b.distanceKm));
 </script>
 
 <div class="card bg-base-100 border-base-300 border">
 	<div class="card-body p-4">
 		{#if onToggle}
-			<button onclick={onToggle} class="flex w-full items-center justify-between text-left">
-				<h2 class="card-title flex items-center gap-2 text-base md:text-lg">
+			<button
+				onclick={onToggle}
+				class="flex w-full items-center justify-between text-left"
+				aria-expanded={open}
+				aria-controls="trip-timeline-panel"
+			>
+				<span class="card-title flex items-center gap-2 text-base md:text-lg">
 					<IconNavigation class="text-blue-500" />
 					Trip Timeline
-				</h2>
-				{#if expanded}
+				</span>
+				{#if open}
 					<IconChevronUp class="text-xl" />
 				{:else}
 					<IconChevronDown class="text-xl" />
@@ -41,8 +53,8 @@
 			</h2>
 		{/if}
 
-		{#if expanded}
-			<div class="mt-3">
+		{#if open}
+			<div id="trip-timeline-panel" class="mt-3">
 				<!-- Timeline layout -->
 				<div class="relative space-y-4 pl-8">
 					<!-- Vertical line -->
@@ -73,7 +85,7 @@
 					<!-- Segments with pauses -->
 					{#each segments as segment, i (i)}
 						<div class="relative">
-							{#if i < pauses.length}
+							{#if i < sortedPauses.length}
 								<!-- Pause -->
 								<div
 									class="absolute -left-8 flex h-6 w-6 items-center justify-center rounded-full bg-amber-500 text-white shadow-lg"
@@ -89,7 +101,7 @@
 										<div class="text-right">
 											<div class="font-mono text-sm font-bold">{formatTime(segment.endTime)}</div>
 											<div class="badge badge-sm badge-warning mt-1">
-												{pauses[i].durationMinutes}m break
+												{sortedPauses[i].durationMinutes}m break
 											</div>
 										</div>
 									</div>

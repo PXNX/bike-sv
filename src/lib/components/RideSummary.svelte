@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { formatDuration, formatTime, type TripPlan } from '$lib/domain/trip';
-	import type { SunTimes } from '$lib/domain/weather';
+	import { formatDuration, formatTime, type TripPlan } from '#lib/domain/trip';
+	import type { SunTimes } from '#lib/domain/weather';
 
 	interface Props {
 		plan: TripPlan;

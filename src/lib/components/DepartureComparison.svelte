@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { formatTime } from '$lib/domain/trip';
-	import type { DepartureOption } from '$lib/domain/analysis';
+	import { formatTime } from '#lib/domain/trip';
+	import type { DepartureOption } from '#lib/domain/analysis';
 
 	interface Props {
 		options: DepartureOption[];
@@ -46,6 +46,7 @@
 								· dark
 							{/if}
 						</span>
+						<span class="text-xs opacity-60">arrive {formatTime(option.arrival)}</span>
 						{#if option.recommended}
 							<span class="badge badge-xs badge-neutral">best</span>
 						{/if}

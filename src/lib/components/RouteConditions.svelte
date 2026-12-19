@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { formatTime } from '$lib/domain/trip';
-	import { getWeatherDescription, type RouteCondition } from '$lib/domain/weather';
+	import { formatTime } from '#lib/domain/trip';
+	import { getWeatherDescription, type RouteCondition } from '#lib/domain/weather';
 
 	interface Props {
 		conditions: RouteCondition[];

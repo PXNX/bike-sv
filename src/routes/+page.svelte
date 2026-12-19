@@ -14,7 +14,7 @@
 	/>
 </svelte:head>
 
-<div class="@container mx-auto w-full max-w-6xl px-6 py-16">
+<div class="@container mx-auto w-full max-w-7xl px-4 py-16 md:px-6">
 	<div class="mb-16 text-center">
 		<div class="bg-primary/10 mb-6 inline-block rounded-full p-4">
 			<IconBike class="text-primary text-6xl" />
@@ -29,7 +29,7 @@
 		</div>
 	</div>
 
-	<div class="mb-16 grid gap-6 @md:grid-cols-2 @lg:grid-cols-4">
+	<div class="mb-16 grid gap-6 @md:grid-cols-2 @3xl:grid-cols-4">
 		<div class="card bg-base-100 border-base-300 border">
 			<div class="card-body items-center text-center">
 				<IconMap class="text-primary mb-2 text-4xl" />

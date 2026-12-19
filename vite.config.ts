@@ -11,13 +11,12 @@ export default defineConfig({
 		paraglideVitePlugin({ project: './project.inlang', outdir: './src/paraglide' }),
 		// Includes the SvelteKit plugin; the first argument is the former svelte.config.js,
 		// the second one takes the PWA options.
+		// src/lib is imported as #lib via package.json subpath imports; the old
+		// `alias` option is deprecated in SvelteKit 3.
 		withPwa(
 			{
 				preprocess: [vitePreprocess()],
-				adapter: adapter(),
-				alias: {
-					$lib: 'src/lib'
-				}
+				adapter: adapter()
 			},
 			// static/manifest.json is the single source of truth for the web manifest
 			{ manifest: false }
@@ -36,5 +35,14 @@ export default defineConfig({
 	server: {
 		allowedHosts: true,
 		port: 3011
+	},
+
+	// Ship the newest syntax to modern browsers instead of downleveling.
+	// Also lets top-level await through.
+	build: {
+		target: 'esnext'
+	},
+	esbuild: {
+		target: 'esnext'
 	}
 });

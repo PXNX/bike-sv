@@ -1,10 +1,11 @@
 // src/routes/auth/callback/google/+server.ts
 import { OAuth2RequestError } from 'arctic';
-import { google, generateSessionToken, createSession } from '$lib/server/auth';
-import { db } from '$lib/server/db';
+import { google, generateSessionToken, createSession } from '#lib/server/auth';
+import { safeRedirectTarget } from '#lib/server/redirect';
+import { db } from '#lib/server/db';
 import { eq } from 'drizzle-orm';
 import type { RequestHandler } from './$types';
-import { users } from '$lib/server/schema';
+import { users } from '#lib/server/schema';
 
 export const GET: RequestHandler = async ({ url, cookies }) => {
 	const code = url.searchParams.get('code');
@@ -20,9 +21,17 @@ export const GET: RequestHandler = async ({ url, cookies }) => {
 		return new Response('Invalid request', { status: 400 });
 	}
 
-	// Extract the random state and redirect URL
+	// Extract the random state and redirect URL. Only same-site paths are
+	// accepted, so a crafted `next` cannot send the user off-site after login.
 	const [storedState, encodedRedirect] = storedStateWithRedirect.split('|');
-	const redirectTo = encodedRedirect ? decodeURIComponent(encodedRedirect) : '/';
+	let redirectTo = '/';
+	if (encodedRedirect) {
+		try {
+			redirectTo = safeRedirectTarget(decodeURIComponent(encodedRedirect));
+		} catch {
+			redirectTo = '/';
+		}
+	}
 
 	console.log('🔍 Callback - Extracted redirect URL:', redirectTo);
 

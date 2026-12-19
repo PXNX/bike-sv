@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import * as v from 'valibot';
-import { getRouteWeather } from '$lib/server/weather';
+import { getRouteWeather } from '#lib/server/weather';
 import type { RequestHandler } from './$types';
 
 const dateParam = v.pipe(

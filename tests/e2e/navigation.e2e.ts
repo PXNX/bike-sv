@@ -28,3 +28,16 @@ test('the footer links to the privacy policy', async ({ page }) => {
 	await expect(page).toHaveURL(/\/privacy-policy$/);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Privacy Policy');
 });
+
+test('anonymous visitors do not see the admin link', async ({ page }) => {
+	await page.goto('/');
+	const nav = page.getByRole('navigation', { name: 'Main navigation' });
+
+	await expect(nav.getByRole('link', { name: 'Admin' })).toHaveCount(0);
+});
+
+test('/admin sends anonymous visitors to sign in', async ({ page }) => {
+	await page.goto('/admin');
+
+	await expect(page).toHaveURL(/\/auth\/login\?next=(%2F|\/)admin/);
+});

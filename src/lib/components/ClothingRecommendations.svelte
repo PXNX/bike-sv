@@ -9,7 +9,7 @@
 	import FluentEmojiRunningShoe from '~icons/fluent-emoji/running-shoe';
 	import IconChevronDown from '~icons/fluent/chevron-down-20-regular';
 	import IconChevronUp from '~icons/fluent/chevron-up-20-regular';
-	import type { ClothingRecommendation } from '$lib/utils/clothing';
+	import type { ClothingRecommendation } from '#lib/utils/clothing';
 
 	interface Props {
 		recommendations: ClothingRecommendation[];
@@ -44,11 +44,16 @@
 <div class="card bg-base-100 border-base-300 border">
 	<div class="card-body p-4">
 		{#if onToggle}
-			<button onclick={onToggle} class="flex w-full items-center justify-between text-left">
-				<h2 class="card-title flex items-center gap-2 text-base md:text-lg">
+			<button
+				onclick={onToggle}
+				class="flex w-full items-center justify-between text-left"
+				aria-expanded={expanded}
+				aria-controls="clothing-panel"
+			>
+				<span class="card-title flex items-center gap-2 text-base md:text-lg">
 					<FluentEmojiTShirt class="text-xl" />
 					Clothing
-				</h2>
+				</span>
 				{#if expanded}
 					<IconChevronUp class="text-xl" />
 				{:else}
@@ -63,7 +68,7 @@
 		{/if}
 
 		{#if expanded}
-			<div class="mt-3 space-y-3">
+			<div id="clothing-panel" class="mt-3 space-y-3">
 				{#each recommendations as rec, i (i)}
 					{@const CategoryIcon = getCategoryIcon(rec.category)}
 					<div

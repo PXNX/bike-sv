@@ -2,7 +2,7 @@
 <script lang="ts">
 	import IconChevronDown from '~icons/fluent/chevron-down-20-regular';
 	import IconChevronUp from '~icons/fluent/chevron-up-20-regular';
-	import { formatDate } from '$lib/domain/trip';
+	import { formatDate } from '#lib/domain/trip';
 
 	interface Trip {
 		id: string;
@@ -19,15 +19,23 @@
 	}
 
 	let { trips, expanded = false, onToggle, onTripClick }: Props = $props();
+
+	// Without a toggle the list cannot be collapsed, so show it open.
+	const open = $derived(!onToggle || expanded);
 </script>
 
 {#if trips.length > 0}
 	<div class="card bg-base-100 border-base-300 border">
 		<div class="card-body p-4">
 			{#if onToggle}
-				<button onclick={onToggle} class="flex w-full items-center justify-between text-left">
-					<h2 class="card-title text-base md:text-lg">Your Trips ({trips.length})</h2>
-					{#if expanded}
+				<button
+					onclick={onToggle}
+					class="flex w-full items-center justify-between text-left"
+					aria-expanded={open}
+					aria-controls="saved-trips-panel"
+				>
+					<span class="card-title text-base md:text-lg">Your Trips ({trips.length})</span>
+					{#if open}
 						<IconChevronUp class="text-xl" />
 					{:else}
 						<IconChevronDown class="text-xl" />
@@ -37,8 +45,8 @@
 				<h2 class="card-title text-base md:text-lg">Your Trips ({trips.length})</h2>
 			{/if}
 
-			{#if expanded}
-				<div class="mt-2 space-y-2">
+			{#if open}
+				<div id="saved-trips-panel" class="mt-2 space-y-2">
 					{#each trips as trip (trip.id)}
 						<button
 							onclick={() => onTripClick(trip.id)}
