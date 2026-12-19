@@ -1,8 +1,6 @@
 // drizzle.config.ts
+// Bun loads .env files natively, so DATABASE_URL is already in process.env.
 import { defineConfig } from 'drizzle-kit';
-import * as dotenv from 'dotenv';
-
-dotenv.config();
 
 export default defineConfig({
 	schema: './src/lib/server/schema.ts',

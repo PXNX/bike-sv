@@ -33,6 +33,8 @@ const DEG_TO_RAD = Math.PI / 180;
 // --- Third-party API (only called from the server proxy) -------------------
 
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
+// A hung upstream must not hang the proxy request forever.
+const FETCH_TIMEOUT_MS = 15_000;
 
 export async function fetchWeatherFromOpenMeteo(
 	lat: number,
@@ -50,7 +52,7 @@ export async function fetchWeatherFromOpenMeteo(
 		`hourly=temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,weather_code&` +
 		`start_date=${start}&end_date=${end}&timezone=auto`;
 
-	const response = await fetchFn(url);
+	const response = await fetchFn(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 	if (!response.ok) throw new Error(`Open-Meteo weather request failed (${response.status})`);
 	const data = await response.json();
 
@@ -86,7 +88,7 @@ export async function fetchSunTimesFromOpenMeteo(
 		`daily=sunrise,sunset&` +
 		`start_date=${dateStr}&end_date=${dateStr}&timezone=auto`;
 
-	const response = await fetchFn(url);
+	const response = await fetchFn(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 	if (!response.ok) throw new Error(`Open-Meteo sun times request failed (${response.status})`);
 	const data = await response.json();
 
@@ -112,7 +114,9 @@ export async function fetchRouteWeather(
 		end: endTime.toISOString()
 	});
 
-	const response = await fetchFn(`/api/weather?${params}`);
+	const response = await fetchFn(`/api/weather?${params}`, {
+		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS)
+	});
 	if (!response.ok) throw new Error(`Weather request failed (${response.status})`);
 
 	const data = await response.json();

@@ -122,10 +122,17 @@
 
 	async function copyShareLink() {
 		try {
+			// Prefer the native share sheet (mobile), fall back to the clipboard.
+			if (navigator.share && (!navigator.canShare || navigator.canShare({ url: shareUrl }))) {
+				await navigator.share({ title: data.trip.name, url: shareUrl });
+				return;
+			}
 			await navigator.clipboard.writeText(shareUrl);
 			copied = true;
 			setTimeout(() => (copied = false), 2000);
-		} catch {
+		} catch (err) {
+			// Closing the share sheet is not an error.
+			if (err instanceof DOMException && err.name === 'AbortError') return;
 			copyFailed = true;
 			setTimeout(() => (copyFailed = false), 2000);
 		}

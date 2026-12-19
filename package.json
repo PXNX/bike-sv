@@ -69,7 +69,6 @@
 		"vite": "8.4.4"
 	},
 	"dependencies": {
-		"@iconify/svelte": "5.2.5",
-		"dotenv": "18.0.10"
+		"@iconify/svelte": "5.2.5"
 	}
 }
