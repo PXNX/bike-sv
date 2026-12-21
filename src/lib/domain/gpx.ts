@@ -111,37 +111,45 @@ export function summarizeElevation(points: TrackPoint[]): ElevationSummary {
 export function simplifyTrack(points: TrackPoint[], toleranceMeters = 3): TrackPoint[] {
 	if (points.length <= 2) return points.slice();
 
-	const keep = new Uint8Array(points.length);
+	const count = points.length;
+	// Project the whole track to local metres once. Longitude is scaled by the
+	// latitude's cosine and latitude is linear, so segment distances are plain
+	// 2D distances and the inner loop only reads arrays.
+	const xs = new Float64Array(count);
+	const ys = new Float64Array(count);
+
+	for (let i = 0; i < count; i++) {
+		const point = points[i];
+		xs[i] = point.lon * METERS_PER_DEGREE * Math.cos(point.lat * DEG_TO_RAD);
+		ys[i] = point.lat * METERS_PER_DEGREE;
+	}
+
+	const keep = new Uint8Array(count);
 	keep[0] = 1;
-	keep[points.length - 1] = 1;
+	keep[count - 1] = 1;
 
 	const toleranceSq = toleranceMeters * toleranceMeters;
 	// Flat stack of [start, end] index pairs; recursion would risk a stack
 	// overflow on long, noisy tracks.
-	const stack: number[] = [0, points.length - 1];
+	const stack: number[] = [0, count - 1];
 
 	while (stack.length > 0) {
 		const end = stack.pop()!;
 		const start = stack.pop()!;
 		if (end - start < 2) continue;
 
-		const a = points[start];
-		const b = points[end];
-		// Local equirectangular projection: degrees scaled to metres around the
-		// segment's latitude. Good enough for the short spans of a bike route.
-		const scaleX = METERS_PER_DEGREE * Math.cos(((a.lat + b.lat) / 2) * DEG_TO_RAD);
-		const ax = a.lon * scaleX;
-		const ay = a.lat * METERS_PER_DEGREE;
-		const dx = b.lon * scaleX - ax;
-		const dy = b.lat * METERS_PER_DEGREE - ay;
+		const ax = xs[start];
+		const ay = ys[start];
+		const dx = xs[end] - ax;
+		const dy = ys[end] - ay;
 		const lengthSq = dx * dx + dy * dy;
 
 		let maxDistSq = -1;
 		let maxIndex = -1;
 
 		for (let i = start + 1; i < end; i++) {
-			const px = points[i].lon * scaleX - ax;
-			const py = points[i].lat * METERS_PER_DEGREE - ay;
+			const px = xs[i] - ax;
+			const py = ys[i] - ay;
 
 			let distSq: number;
 			if (lengthSq === 0) {
@@ -168,7 +176,7 @@ export function simplifyTrack(points: TrackPoint[], toleranceMeters = 3): TrackP
 	}
 
 	const simplified: TrackPoint[] = [];
-	for (let i = 0; i < points.length; i++) {
+	for (let i = 0; i < count; i++) {
 		if (keep[i]) simplified.push(points[i]);
 	}
 
