@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import {
 	buildRouteConditions,
 	closestWeather,
+	getWeatherDescription,
 	weatherWindow,
 	windComponent,
 	type WeatherData
@@ -36,6 +37,50 @@ describe('windComponent', () => {
 		expect(wind.headwind).toBeCloseTo(0, 5);
 		expect(wind.crosswind).toBeCloseTo(20, 5);
 		expect(wind.label).toBe('crosswind');
+	});
+});
+
+describe('getWeatherDescription', () => {
+	// Every WMO code Open-Meteo can return, per its weather_code documentation.
+	const documented: Record<number, string> = {
+		0: 'Clear sky',
+		1: 'Mainly clear',
+		2: 'Partly cloudy',
+		3: 'Overcast',
+		45: 'Foggy',
+		48: 'Foggy',
+		51: 'Light drizzle',
+		53: 'Drizzle',
+		55: 'Heavy drizzle',
+		56: 'Light freezing drizzle',
+		57: 'Heavy freezing drizzle',
+		61: 'Light rain',
+		63: 'Rain',
+		65: 'Heavy rain',
+		66: 'Light freezing rain',
+		67: 'Heavy freezing rain',
+		71: 'Light snow',
+		73: 'Snow',
+		75: 'Heavy snow',
+		77: 'Snow grains',
+		80: 'Light rain showers',
+		81: 'Rain showers',
+		82: 'Violent rain showers',
+		85: 'Light snow showers',
+		86: 'Heavy snow showers',
+		95: 'Thunderstorm',
+		96: 'Thunderstorm with hail',
+		99: 'Thunderstorm with heavy hail'
+	};
+
+	for (const [code, description] of Object.entries(documented)) {
+		test(`describes code ${code}`, () => {
+			expect(getWeatherDescription(Number(code))).toBe(description);
+		});
+	}
+
+	test("returns 'Unknown' for an unmapped code", () => {
+		expect(getWeatherDescription(42)).toBe('Unknown');
 	});
 });
 
