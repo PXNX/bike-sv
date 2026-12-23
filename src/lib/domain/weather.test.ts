@@ -3,11 +3,23 @@ import { describe, expect, test } from 'bun:test';
 import {
 	buildRouteConditions,
 	closestWeather,
+	fetchSunTimesFromOpenMeteo,
+	fetchWeatherFromOpenMeteo,
 	getWeatherDescription,
 	weatherWindow,
 	windComponent,
 	type WeatherData
 } from './weather';
+
+/** A fetch stand-in that returns `payload` and records the requested URL. */
+function mockFetch(payload: unknown): { fetchFn: typeof fetch; requestedUrl: () => string } {
+	let requested = '';
+	const fetchFn = (async (input: string | URL | Request) => {
+		requested = String(input);
+		return { ok: true, json: async () => payload };
+	}) as unknown as typeof fetch;
+	return { fetchFn, requestedUrl: () => requested };
+}
 
 const entry = (hour: number, overrides: Partial<WeatherData> = {}): WeatherData => ({
 	time: new Date(`2026-06-01T${String(hour).padStart(2, '0')}:00:00`),
@@ -196,5 +208,91 @@ describe('buildRouteConditions', () => {
 				weather
 			})
 		).toEqual([]);
+	});
+});
+
+describe('fetchWeatherFromOpenMeteo', () => {
+	const hourly = (times: string[]) => ({
+		utc_offset_seconds: 7200, // Europe/Berlin in summer
+		hourly: {
+			time: times,
+			temperature_2m: times.map((_, i) => 15 + i),
+			wind_speed_10m: times.map(() => 10),
+			wind_direction_10m: times.map(() => 90),
+			precipitation: times.map(() => 0),
+			weather_code: times.map(() => 0)
+		}
+	});
+
+	test('turns local wall-clock times into absolute instants', async () => {
+		const { fetchFn } = mockFetch(
+			hourly(['2026-07-01T13:00', '2026-07-01T14:00', '2026-07-01T15:00'])
+		);
+
+		const weather = await fetchWeatherFromOpenMeteo(
+			52.5,
+			13.4,
+			new Date('2026-07-01T11:30:00Z'),
+			new Date('2026-07-01T13:30:00Z'),
+			fetchFn
+		);
+
+		expect(weather.map((w) => w.time.toISOString())).toEqual([
+			'2026-07-01T12:00:00.000Z',
+			'2026-07-01T13:00:00.000Z'
+		]);
+		expect(weather[0].temperature).toBe(16);
+	});
+
+	test('keeps the hours between a departure after local midnight and the arrival', async () => {
+		// 00:30 to 03:00 local in Europe/Berlin: 22:30Z to 01:00Z.
+		const start = new Date('2026-06-30T22:30:00Z');
+		const end = new Date('2026-07-01T01:00:00Z');
+		const { fetchFn, requestedUrl } = mockFetch(
+			hourly([
+				'2026-06-30T22:00',
+				'2026-06-30T23:00',
+				'2026-07-01T00:00',
+				'2026-07-01T01:00',
+				'2026-07-01T02:00',
+				'2026-07-01T03:00',
+				'2026-07-01T04:00'
+			])
+		);
+
+		const weather = await fetchWeatherFromOpenMeteo(52.5, 13.4, start, end, fetchFn);
+
+		expect(weather.map((w) => w.time.toISOString())).toEqual([
+			'2026-06-30T23:00:00.000Z',
+			'2026-07-01T00:00:00.000Z',
+			'2026-07-01T01:00:00.000Z'
+		]);
+		// A buffer day on each side covers the location's local dates.
+		expect(requestedUrl()).toContain('start_date=2026-06-29');
+		expect(requestedUrl()).toContain('end_date=2026-07-02');
+	});
+});
+
+describe('fetchSunTimesFromOpenMeteo', () => {
+	test('converts local sun times and picks the local day', async () => {
+		const { fetchFn } = mockFetch({
+			utc_offset_seconds: 7200,
+			daily: {
+				time: ['2026-06-30', '2026-07-01', '2026-07-02'],
+				sunrise: ['2026-06-30T04:50', '2026-07-01T04:51', '2026-07-02T04:52'],
+				sunset: ['2026-06-30T21:30', '2026-07-01T21:29', '2026-07-02T21:28']
+			}
+		});
+
+		// 00:30 local on July 1 is still June 30 in UTC.
+		const sun = await fetchSunTimesFromOpenMeteo(
+			52.5,
+			13.4,
+			new Date('2026-06-30T22:30:00Z'),
+			fetchFn
+		);
+
+		expect(sun.sunrise.toISOString()).toBe('2026-07-01T02:51:00.000Z');
+		expect(sun.sunset.toISOString()).toBe('2026-07-01T19:29:00.000Z');
 	});
 });

@@ -35,6 +35,22 @@ const DEG_TO_RAD = Math.PI / 180;
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
 // A hung upstream must not hang the proxy request forever.
 const FETCH_TIMEOUT_MS = 15_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** UTC calendar date `days` away from `date`, in Open-Meteo's `YYYY-MM-DD`. */
+function dayString(date: Date, days = 0): string {
+	return new Date(date.getTime() + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * With `timezone=auto` Open-Meteo returns wall-clock times without an offset
+ * (`2026-07-01T14:00`) and the offset of those times in `utc_offset_seconds`.
+ * Reading the string as UTC and subtracting the offset gives the absolute
+ * instant, independent of the timezone the server runs in.
+ */
+function parseOpenMeteoTime(localTime: string, utcOffsetSeconds: number): Date {
+	return new Date(Date.parse(`${localTime}Z`) - utcOffsetSeconds * 1000);
+}
 
 export async function fetchWeatherFromOpenMeteo(
 	lat: number,
@@ -43,8 +59,10 @@ export async function fetchWeatherFromOpenMeteo(
 	endTime: Date,
 	fetchFn: typeof fetch = fetch
 ): Promise<WeatherData[]> {
-	const start = startTime.toISOString().split('T')[0];
-	const end = endTime.toISOString().split('T')[0];
+	// Dates are local to the location, which we only learn from the response,
+	// so request a buffer day on each side and filter by instant afterwards.
+	const start = dayString(startTime, -1);
+	const end = dayString(endTime, 1);
 
 	const url =
 		`${OPEN_METEO_URL}?` +
@@ -55,10 +73,11 @@ export async function fetchWeatherFromOpenMeteo(
 	const response = await fetchFn(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 	if (!response.ok) throw new Error(`Open-Meteo weather request failed (${response.status})`);
 	const data = await response.json();
+	const utcOffsetSeconds: number = data.utc_offset_seconds ?? 0;
 
 	const weather: WeatherData[] = [];
 	for (let i = 0; i < data.hourly.time.length; i++) {
-		const time = new Date(data.hourly.time[i]);
+		const time = parseOpenMeteoTime(data.hourly.time[i], utcOffsetSeconds);
 		if (time >= startTime && time <= endTime) {
 			weather.push({
 				time,
@@ -80,21 +99,29 @@ export async function fetchSunTimesFromOpenMeteo(
 	date: Date,
 	fetchFn: typeof fetch = fetch
 ): Promise<SunTimes> {
-	const dateStr = date.toISOString().split('T')[0];
+	const start = dayString(date, -1);
+	const end = dayString(date, 1);
 
 	const url =
 		`${OPEN_METEO_URL}?` +
 		`latitude=${lat}&longitude=${lon}&` +
 		`daily=sunrise,sunset&` +
-		`start_date=${dateStr}&end_date=${dateStr}&timezone=auto`;
+		`start_date=${start}&end_date=${end}&timezone=auto`;
 
 	const response = await fetchFn(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
 	if (!response.ok) throw new Error(`Open-Meteo sun times request failed (${response.status})`);
 	const data = await response.json();
+	const utcOffsetSeconds: number = data.utc_offset_seconds ?? 0;
+
+	// Pick the local day of `date`: the requested window is padded with UTC
+	// days, which around local midnight would otherwise select the wrong day.
+	const localDate = new Date(date.getTime() + utcOffsetSeconds * 1000).toISOString().slice(0, 10);
+	const days: string[] = data.daily.time ?? [];
+	const index = Math.max(days.indexOf(localDate), 0);
 
 	return {
-		sunrise: new Date(data.daily.sunrise[0]),
-		sunset: new Date(data.daily.sunset[0])
+		sunrise: parseOpenMeteoTime(data.daily.sunrise[index], utcOffsetSeconds),
+		sunset: parseOpenMeteoTime(data.daily.sunset[index], utcOffsetSeconds)
 	};
 }
 
