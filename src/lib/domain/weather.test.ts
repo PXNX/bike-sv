@@ -6,8 +6,10 @@ import {
 	fetchSunTimesFromOpenMeteo,
 	fetchWeatherFromOpenMeteo,
 	getWeatherDescription,
+	summarizeWind,
 	weatherWindow,
 	windComponent,
+	type RouteCondition,
 	type WeatherData
 } from './weather';
 
@@ -151,6 +153,13 @@ describe('weatherWindow', () => {
 			unsorted[1]
 		]);
 	});
+
+	test('includes the hour a ride starts in, even off the hour', () => {
+		const start = new Date('2026-06-01T10:15:00');
+		const end = new Date('2026-06-01T10:45:00');
+		// The 10:00 entry covers 10:00-11:00, so the ride overlaps it.
+		expect(weatherWindow(weather, start, end)).toEqual([entry(10)]);
+	});
 });
 
 describe('buildRouteConditions', () => {
@@ -238,10 +247,24 @@ describe('fetchWeatherFromOpenMeteo', () => {
 		);
 
 		expect(weather.map((w) => w.time.toISOString())).toEqual([
+			'2026-07-01T11:00:00.000Z',
 			'2026-07-01T12:00:00.000Z',
 			'2026-07-01T13:00:00.000Z'
 		]);
-		expect(weather[0].temperature).toBe(16);
+		expect(weather[1].temperature).toBe(16);
+	});
+
+	test('keeps the hour a ride starts in when departing off the hour', async () => {
+		// 10:15 to 10:45 local (08:15Z to 08:45Z) falls inside the 10:00-11:00 hour.
+		const start = new Date('2026-07-01T08:15:00Z');
+		const end = new Date('2026-07-01T08:45:00Z');
+		const { fetchFn } = mockFetch(
+			hourly(['2026-07-01T09:00', '2026-07-01T10:00', '2026-07-01T11:00'])
+		);
+
+		const weather = await fetchWeatherFromOpenMeteo(52.5, 13.4, start, end, fetchFn);
+
+		expect(weather.map((w) => w.time.toISOString())).toEqual(['2026-07-01T08:00:00.000Z']);
 	});
 
 	test('keeps the hours between a departure after local midnight and the arrival', async () => {
@@ -263,6 +286,7 @@ describe('fetchWeatherFromOpenMeteo', () => {
 		const weather = await fetchWeatherFromOpenMeteo(52.5, 13.4, start, end, fetchFn);
 
 		expect(weather.map((w) => w.time.toISOString())).toEqual([
+			'2026-06-30T22:00:00.000Z',
 			'2026-06-30T23:00:00.000Z',
 			'2026-07-01T00:00:00.000Z',
 			'2026-07-01T01:00:00.000Z'
@@ -294,5 +318,70 @@ describe('fetchSunTimesFromOpenMeteo', () => {
 
 		expect(sun.sunrise.toISOString()).toBe('2026-07-01T02:51:00.000Z');
 		expect(sun.sunset.toISOString()).toBe('2026-07-01T19:29:00.000Z');
+	});
+});
+
+describe('summarizeWind', () => {
+	function condition(wind?: RouteCondition['wind']): RouteCondition {
+		return { distanceKm: 0, point: { lat: 0, lon: 0 }, arrival: new Date(), heading: 0, wind };
+	}
+
+	test('no samples is calm', () => {
+		const summary = summarizeWind([]);
+
+		expect(summary.sampled).toBe(0);
+		expect(summary.netHeadwindKmh).toBe(0);
+		expect(summary.label).toBe('calm');
+	});
+
+	test('conditions without wind are ignored', () => {
+		expect(summarizeWind([condition()]).sampled).toBe(0);
+	});
+
+	test('a net headwind is averaged over the samples', () => {
+		const summary = summarizeWind([
+			condition({ headwind: 4, crosswind: 1, label: 'headwind' }),
+			condition({ headwind: 8, crosswind: 3, label: 'headwind' })
+		]);
+
+		expect(summary.sampled).toBe(2);
+		expect(summary.netHeadwindKmh).toBe(6);
+		expect(summary.label).toBe('headwind');
+	});
+
+	test('a net tailwind is negative', () => {
+		const summary = summarizeWind([condition({ headwind: -8, crosswind: 2, label: 'tailwind' })]);
+
+		expect(summary.netHeadwindKmh).toBe(-8);
+		expect(summary.label).toBe('tailwind');
+	});
+
+	test('a strong crosswind is labelled as one', () => {
+		const summary = summarizeWind([condition({ headwind: 0, crosswind: 8, label: 'crosswind' })]);
+
+		expect(summary.label).toBe('crosswind');
+	});
+
+	test('a strong crosswind outranks a weak headwind', () => {
+		const summary = summarizeWind([condition({ headwind: 2, crosswind: 30, label: 'crosswind' })]);
+
+		expect(summary.label).toBe('crosswind');
+	});
+
+	test('a weak wind is calm', () => {
+		const summary = summarizeWind([condition({ headwind: 1, crosswind: 1, label: 'crosswind' })]);
+
+		expect(summary.label).toBe('calm');
+	});
+
+	test('cancelling headwind and tailwind is mixed, not calm', () => {
+		const summary = summarizeWind([
+			condition({ headwind: 10, crosswind: 0, label: 'headwind' }),
+			condition({ headwind: -10, crosswind: 0, label: 'tailwind' })
+		]);
+
+		expect(summary.netHeadwindKmh).toBe(0);
+		expect(summary.meanSpeedKmh).toBe(10);
+		expect(summary.label).toBe('mixed');
 	});
 });

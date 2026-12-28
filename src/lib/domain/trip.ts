@@ -23,16 +23,53 @@ export interface TripPlan {
 
 export const DEFAULT_AVERAGE_SPEED_KMH = 20; // Average cycling speed
 
+export interface PlanOptions {
+	/** Speed multiplier at a distance, e.g. from the route gradient. */
+	speedFactorAt?: (distanceKm: number) => number;
+}
+
 /**
- * Build the timeline of a ride: travel between pauses at a constant average
- * speed, plus the pause time. Pauses are sorted and clamped to the route.
+ * Minutes to travel from `fromKm` to `toKm`. With a speed factor the segment
+ * is split into small steps and each step's speed is read at its middle;
+ * without one the speed is constant.
+ */
+function travelMinutes(
+	fromKm: number,
+	toKm: number,
+	averageSpeedKmh: number,
+	options?: PlanOptions
+): number {
+	const distanceKm = toKm - fromKm;
+	if (distanceKm <= 0) return 0;
+	if (averageSpeedKmh <= 0) return Infinity;
+
+	const factorAt = options?.speedFactorAt;
+	if (!factorAt) return (distanceKm / averageSpeedKmh) * 60;
+
+	const stepKm = 0.5;
+	const steps = Math.max(1, Math.ceil(distanceKm / stepKm));
+	const lengthKm = distanceKm / steps;
+
+	let minutes = 0;
+	for (let i = 0; i < steps; i++) {
+		const speed = Math.max(1, averageSpeedKmh * factorAt(fromKm + (i + 0.5) * lengthKm));
+		minutes += (lengthKm / speed) * 60;
+	}
+	return minutes;
+}
+
+/**
+ * Build the timeline of a ride: travel between pauses at an average speed
+ * (grade-adjusted when a speed factor is given), plus the pause time.
+ * Pauses are sorted and clamped to the route.
  */
 export function planTrip(
 	totalDistanceKm: number,
 	startTime: Date,
 	pauses: Pause[],
 	averageSpeedKmh = DEFAULT_AVERAGE_SPEED_KMH,
-	endPoint: LatLon = { lat: 0, lon: 0 }
+	endPoint: LatLon = { lat: 0, lon: 0 },
+	options?: PlanOptions
 ): TripPlan {
 	const sortedPauses = pauses.toSorted((a, b) => a.distanceKm - b.distanceKm);
 	const segments: TripSegment[] = [];
@@ -44,8 +81,13 @@ export function planTrip(
 
 	for (const pause of sortedPauses) {
 		const distanceKm = Math.min(Math.max(pause.distanceKm, lastDistance), totalDistanceKm);
-		const travelMinutes = ((distanceKm - lastDistance) / averageSpeedKmh) * 60;
-		const endTime = new Date(currentTime.getTime() + travelMinutes * 60_000);
+		const travelMinutesForSegment = travelMinutes(
+			lastDistance,
+			distanceKm,
+			averageSpeedKmh,
+			options
+		);
+		const endTime = new Date(currentTime.getTime() + travelMinutesForSegment * 60_000);
 
 		segments.push({
 			distanceKm,
@@ -54,13 +96,13 @@ export function planTrip(
 			point: pause.point
 		});
 
-		movingMinutes += travelMinutes;
+		movingMinutes += travelMinutesForSegment;
 		pausedMinutes += pause.durationMinutes;
 		currentTime = new Date(endTime.getTime() + pause.durationMinutes * 60_000);
 		lastDistance = distanceKm;
 	}
 
-	const remainingMinutes = ((totalDistanceKm - lastDistance) / averageSpeedKmh) * 60;
+	const remainingMinutes = travelMinutes(lastDistance, totalDistanceKm, averageSpeedKmh, options);
 	const arrival = new Date(currentTime.getTime() + remainingMinutes * 60_000);
 
 	segments.push({
@@ -85,16 +127,13 @@ export function estimateArrivalTime(
 	startTime: Date,
 	distanceKm: number,
 	pauses: Pause[],
-	averageSpeedKmh = DEFAULT_AVERAGE_SPEED_KMH
+	averageSpeedKmh = DEFAULT_AVERAGE_SPEED_KMH,
+	options?: PlanOptions
 ): Date {
-	let pausedMinutes = 0;
-	for (const pause of pauses) {
-		if (pause.distanceKm <= distanceKm) pausedMinutes += pause.durationMinutes;
-	}
-
-	return new Date(
-		startTime.getTime() + (distanceKm / averageSpeedKmh) * 3_600_000 + pausedMinutes * 60_000
-	);
+	// Plan the ride up to the distance: the same segmentation as the full
+	// plan, so both ETAs agree on a graded route.
+	const pausesBefore = pauses.filter((pause) => pause.distanceKm <= distanceKm);
+	return planTrip(distanceKm, startTime, pausesBefore, averageSpeedKmh, undefined, options).arrival;
 }
 
 // Creating Intl formatters is expensive; share one per format.
@@ -111,6 +150,18 @@ export function formatTime(date: Date): string {
 
 export function formatDate(date: Date): string {
 	return dateFormatter.format(date);
+}
+
+/** YYYY-MM-DD in local time, the value a date input expects. */
+export function dateInputValue(date: Date): string {
+	const pad = (value: number) => String(value).padStart(2, '0');
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** HH:MM in local time, the value a time input expects. */
+export function timeInputValue(date: Date): string {
+	const pad = (value: number) => String(value).padStart(2, '0');
+	return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 export function formatDuration(minutes: number): string {

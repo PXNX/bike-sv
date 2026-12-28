@@ -1,11 +1,15 @@
 import type { ParsedGPX } from './gpx';
-import { planTrip, type Pause, type TripPlan } from './trip';
+import { createSpeedFactor, speedFactorVaries } from './pacing';
+import { formatTime, planTrip, type Pause, type TripPlan } from './trip';
+import { findRainWindows, rideAlerts, type RainWindow, type RideAlert } from './alerts';
 import {
 	buildRouteConditions,
+	summarizeWind,
 	weatherWindow,
 	type RouteCondition,
 	type SunTimes,
-	type WeatherData
+	type WeatherData,
+	type WindSummary
 } from './weather';
 
 export interface TripAnalysisInput {
@@ -41,6 +45,14 @@ export interface TripAnalysis {
 	windowWeather: WeatherData[];
 	daylight: DaylightSummary;
 	weather: WeatherSummary;
+	/** True when the ride pace follows the route gradient. */
+	gradeAdjusted: boolean;
+	/** Severity-ranked warnings for the ride window. */
+	alerts: RideAlert[];
+	/** Contiguous rain stretches in the ride window. */
+	rainWindows: RainWindow[];
+	/** Wind along the sampled route. */
+	wind: WindSummary;
 }
 
 const MINUTE = 60_000;
@@ -48,12 +60,16 @@ const MINUTE = 60_000;
 export function analyzeTrip(input: TripAnalysisInput): TripAnalysis {
 	const { gpx, startTime, pauses, averageSpeedKmh, weather, sun } = input;
 
+	const speedFactorAt = createSpeedFactor(gpx.points, gpx.cumulativeKm);
+	const planOptions = speedFactorAt ? { speedFactorAt } : undefined;
+
 	const plan = planTrip(
 		gpx.totalDistanceKm,
 		startTime,
 		pauses,
 		averageSpeedKmh,
-		gpx.points[gpx.points.length - 1]
+		gpx.points[gpx.points.length - 1],
+		planOptions
 	);
 
 	const conditions = buildRouteConditions({
@@ -62,7 +78,8 @@ export function analyzeTrip(input: TripAnalysisInput): TripAnalysis {
 		startTime,
 		pauses,
 		weather,
-		averageSpeedKmh
+		averageSpeedKmh,
+		speedFactorAt
 	});
 
 	const windowWeather = weatherWindow(weather, startTime, plan.arrival);
@@ -79,8 +96,23 @@ export function analyzeTrip(input: TripAnalysisInput): TripAnalysis {
 			arrivesAfterSunset: plan.arrival > sun.sunset,
 			daylightMinutes: Math.max(0, (daylightEnd - daylightStart) / MINUTE)
 		},
-		weather: summarizeWeather(windowWeather)
+		weather: summarizeWeather(windowWeather),
+		gradeAdjusted: Boolean(speedFactorAt && speedFactorVaries(speedFactorAt, gpx.totalDistanceKm)),
+		alerts: rideAlerts(windowWeather),
+		rainWindows: findRainWindows(windowWeather),
+		wind: summarizeWind(conditions)
 	};
+}
+
+/** One-sentence summary of a finished analysis for the screen-reader status region. */
+export function formatAnalysisAnnouncement(
+	analysis: Pick<TripAnalysis, 'plan' | 'alerts'>
+): string {
+	const count = analysis.alerts.length;
+	const titles = analysis.alerts.map((alert) => alert.title).join(', ');
+	return `Ride plan ready: arrival ${formatTime(analysis.plan.arrival)}, ${count} alert${
+		count === 1 ? '' : 's'
+	}${count > 0 ? `: ${titles}` : ''}.`;
 }
 
 export function summarizeWeather(entries: WeatherData[]): WeatherSummary {
@@ -157,11 +189,14 @@ export function compareDepartures({
 	count = 8
 }: CompareDeparturesInput): DepartureOption[] {
 	const endPoint = gpx.points[gpx.points.length - 1];
+	const speedFactorAt = createSpeedFactor(gpx.points, gpx.cumulativeKm);
 	const options: DepartureOption[] = [];
 
 	for (let i = 0; i < count; i++) {
 		const departure = new Date(from.getTime() + i * stepMinutes * MINUTE);
-		const plan = planTrip(gpx.totalDistanceKm, departure, pauses, averageSpeedKmh, endPoint);
+		const plan = planTrip(gpx.totalDistanceKm, departure, pauses, averageSpeedKmh, endPoint, {
+			speedFactorAt
+		});
 		const entries = weatherWindow(weather, departure, plan.arrival);
 		if (entries.length === 0) continue;
 

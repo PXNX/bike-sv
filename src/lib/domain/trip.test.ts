@@ -1,6 +1,13 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { estimateArrivalTime, formatDuration, planTrip, type Pause } from './trip';
+import {
+	dateInputValue,
+	estimateArrivalTime,
+	formatDuration,
+	planTrip,
+	timeInputValue,
+	type Pause
+} from './trip';
 
 const start = new Date('2026-06-01T08:00:00Z');
 const pauseAt = (distanceKm: number, durationMinutes: number): Pause => ({
@@ -52,10 +59,54 @@ describe('estimateArrivalTime', () => {
 	});
 });
 
+describe('planTrip with a speed factor', () => {
+	// Half speed on the first 10 km, full speed after it.
+	const slowFirst10 = (distanceKm: number) => (distanceKm < 10 ? 0.5 : 1);
+
+	test('a constant factor scales the moving time', () => {
+		const plan = planTrip(40, start, [], 20, undefined, { speedFactorAt: () => 0.5 });
+		expect(plan.movingMinutes).toBe(240);
+	});
+
+	test('the factor is sampled along the route', () => {
+		// 10 km at half speed = 60 min, 30 km at full speed = 90 min.
+		const plan = planTrip(40, start, [], 20, undefined, { speedFactorAt: slowFirst10 });
+		expect(plan.movingMinutes).toBe(150);
+	});
+
+	test('a factor of one is the same as no factor', () => {
+		const flat = planTrip(40, start, [pauseAt(10, 30)], 20);
+		const integrated = planTrip(40, start, [pauseAt(10, 30)], 20, undefined, {
+			speedFactorAt: () => 1
+		});
+
+		expect(integrated.arrival).toEqual(flat.arrival);
+	});
+
+	test('estimateArrivalTime matches the plan arrival at the full distance', () => {
+		const plan = planTrip(25, start, [], 20, undefined, { speedFactorAt: slowFirst10 });
+		const arrival = estimateArrivalTime(start, 25, [], 20, { speedFactorAt: slowFirst10 });
+
+		expect(arrival).toEqual(plan.arrival);
+	});
+});
+
 describe('formatDuration', () => {
 	test('formats hours and minutes', () => {
 		expect(formatDuration(45)).toBe('45m');
 		expect(formatDuration(60)).toBe('1h 0m');
 		expect(formatDuration(95.4)).toBe('1h 35m');
+	});
+});
+
+describe('input value formatters', () => {
+	test('dateInputValue is local YYYY-MM-DD with zero padding', () => {
+		expect(dateInputValue(new Date(2026, 0, 5, 23, 30))).toBe('2026-01-05');
+		expect(dateInputValue(new Date(2026, 11, 23))).toBe('2026-12-23');
+	});
+
+	test('timeInputValue is local HH:MM with zero padding', () => {
+		expect(timeInputValue(new Date(2026, 5, 1, 9, 5))).toBe('09:05');
+		expect(timeInputValue(new Date(2026, 5, 1, 23, 59))).toBe('23:59');
 	});
 });

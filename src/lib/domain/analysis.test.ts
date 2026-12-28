@@ -1,6 +1,11 @@
 /// <reference types="bun" />
 import { describe, expect, test } from 'bun:test';
-import { analyzeTrip, compareDepartures, summarizeWeather } from './analysis';
+import {
+	analyzeTrip,
+	compareDepartures,
+	formatAnalysisAnnouncement,
+	summarizeWeather
+} from './analysis';
 import type { ParsedGPX } from './gpx';
 import type { WeatherData } from './weather';
 
@@ -14,6 +19,17 @@ function makeGpx(totalKm: number): ParsedGPX {
 		totalDistanceKm: totalKm,
 		bounds: { minLat: 0, maxLat: 0, minLon: 0, maxLon: 1 },
 		elevation: { hasElevation: false, min: 0, max: 0, gain: 0, loss: 0 }
+	};
+}
+
+/** A 3 km track with one elevation per kilometre. */
+function makeElevationGpx(elevations: number[]): ParsedGPX {
+	return {
+		points: elevations.map((ele, index) => ({ lat: 0, lon: index * 0.01, ele })),
+		cumulativeKm: elevations.map((_, index) => index),
+		totalDistanceKm: elevations.length - 1,
+		bounds: { minLat: 0, maxLat: 0, minLon: 0, maxLon: (elevations.length - 1) * 0.01 },
+		elevation: { hasElevation: true, min: 0, max: 0, gain: 0, loss: 0 }
 	};
 }
 
@@ -78,6 +94,64 @@ describe('analyzeTrip', () => {
 		});
 
 		expect(analysis.windowWeather.map((w) => w.time.getHours())).toEqual([12, 10, 11, 13]);
+	});
+
+	test('includes the hour a ride starts in when departing off the hour', () => {
+		const stormy = [hour(9), hour(10, { weatherCode: 95 }), hour(11), hour(12)];
+		const analysis = analyzeTrip({
+			gpx: makeGpx(10), // 30 minutes at 20 km/h
+			startTime: new Date(2026, 5, 1, 10, 15), // 10:15
+			pauses: [],
+			averageSpeedKmh: 20,
+			weather: stormy,
+			sun
+		});
+
+		expect(analysis.windowWeather.map((w) => w.time.getHours())).toEqual([10]);
+		expect(analysis.alerts.map((a) => a.kind)).toContain('thunderstorm');
+	});
+
+	test('marks a flat route as not grade adjusted', () => {
+		const analysis = analyzeTrip({
+			gpx: makeElevationGpx([100, 100, 100]),
+			startTime: new Date(2026, 5, 1, 10),
+			pauses: [],
+			averageSpeedKmh: 20,
+			weather,
+			sun
+		});
+
+		expect(analysis.gradeAdjusted).toBe(false);
+	});
+
+	test('marks a hilly route as grade adjusted', () => {
+		const analysis = analyzeTrip({
+			gpx: makeElevationGpx([100, 160, 220]),
+			startTime: new Date(2026, 5, 1, 10),
+			pauses: [],
+			averageSpeedKmh: 20,
+			weather,
+			sun
+		});
+
+		expect(analysis.gradeAdjusted).toBe(true);
+	});
+});
+
+describe('formatAnalysisAnnouncement', () => {
+	test('announces arrival and alert titles', () => {
+		const analysis = analyzeTrip({
+			gpx: makeGpx(10),
+			startTime: new Date(2026, 5, 1, 10),
+			pauses: [],
+			averageSpeedKmh: 20,
+			weather: [hour(10, { weatherCode: 95 })],
+			sun
+		});
+
+		expect(formatAnalysisAnnouncement(analysis)).toBe(
+			'Ride plan ready: arrival 10:30, 1 alert: Thunderstorms on the route.'
+		);
 	});
 });
 

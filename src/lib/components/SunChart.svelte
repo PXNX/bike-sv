@@ -115,6 +115,8 @@
 			viewBox="0 0 {SVG_WIDTH} {SVG_HEIGHT}"
 			class="h-full w-full"
 			preserveAspectRatio="xMidYMid meet"
+			role="img"
+			aria-label={`Sun timeline: sunrise ${formatTime(sunTimes.sunrise)}, sunset ${formatTime(sunTimes.sunset)}, ride from ${formatTime(tripStart)} to ${formatTime(tripEnd)}`}
 		>
 			<!-- Night background left -->
 			<rect x="0" y="0" width={sunriseX} height={SVG_HEIGHT} fill="currentColor" opacity="0.1" />

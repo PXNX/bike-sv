@@ -1,17 +1,38 @@
 <script lang="ts">
 	import { formatTime } from '#lib/domain/trip';
-	import { getWeatherDescription, type RouteCondition } from '#lib/domain/weather';
+	import {
+		getWeatherDescription,
+		type RouteCondition,
+		type WindSummary
+	} from '#lib/domain/weather';
 
 	interface Props {
 		conditions: RouteCondition[];
+		wind?: WindSummary;
 	}
 
-	let { conditions }: Props = $props();
+	let { conditions, wind }: Props = $props();
+
+	const windText = $derived.by(() => {
+		if (!wind || wind.sampled === 0) return null;
+		const kmh = Math.abs(wind.netHeadwindKmh).toFixed(0);
+		if (wind.label === 'headwind') return { text: `Headwind ${kmh} km/h`, badge: 'badge-warning' };
+		if (wind.label === 'tailwind') return { text: `Tailwind ${kmh} km/h`, badge: 'badge-success' };
+		if (wind.label === 'crosswind')
+			return { text: `Crosswind ${wind.averageCrosswindKmh.toFixed(0)} km/h`, badge: 'badge-info' };
+		if (wind.label === 'mixed') return { text: 'Mixed wind', badge: 'badge-ghost' };
+		return { text: 'Calm along the route', badge: 'badge-ghost' };
+	});
 </script>
 
 <div class="card bg-base-100 border-base-300 border">
 	<div class="card-body p-4">
-		<h2 class="card-title text-base md:text-lg">Conditions Along the Route</h2>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<h2 class="card-title text-base md:text-lg">Conditions Along the Route</h2>
+			{#if windText}
+				<span class="badge badge-sm {windText.badge}">{windText.text}</span>
+			{/if}
+		</div>
 
 		{#if conditions.length === 0}
 			<p class="text-sm opacity-70">Conditions will appear after analysis completes.</p>

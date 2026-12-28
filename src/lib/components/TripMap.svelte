@@ -1,13 +1,10 @@
 <!-- src/lib/components/TripMap.svelte -->
-<script lang="ts">
-	// sveaflet's map instance and events are not typed; `any` is confined to this boundary.
-	/* eslint-disable @typescript-eslint/no-explicit-any */
-	import { Map, TileLayer, Marker, Polyline, DivIcon } from 'sveaflet';
-	import { calculateBounds, type Bounds } from '#lib/domain/geo';
-	import { simplifyTrack, type TrackPoint } from '#lib/domain/gpx';
+<script module lang="ts">
+	import type { Bounds } from '#lib/domain/geo';
+	import type { TrackPoint } from '#lib/domain/gpx';
 	import type { Pause } from '#lib/domain/trip';
 
-	interface Props {
+	export interface TripMapProps {
 		points: TrackPoint[];
 		cumulativeKm: number[];
 		pauses: Pause[];
@@ -16,6 +13,14 @@
 		/** Whether clicking the map adds a pause. Panning and zooming always work. */
 		allowPauseAdd?: boolean;
 	}
+</script>
+
+<script lang="ts">
+	// sveaflet's map instance and events are not typed; `any` is confined to this boundary.
+	/* eslint-disable @typescript-eslint/no-explicit-any */
+	import { Map, TileLayer, Marker, Polyline, DivIcon } from 'sveaflet';
+	import { calculateBounds } from '#lib/domain/geo';
+	import { simplifyTrack } from '#lib/domain/gpx';
 
 	let {
 		points,
@@ -24,7 +29,7 @@
 		bounds: providedBounds,
 		onPauseAdd,
 		allowPauseAdd = true
-	}: Props = $props();
+	}: TripMapProps = $props();
 
 	let mapElement = $state<any>(null);
 	let mapInstance = $state<any>(null);
@@ -136,7 +141,11 @@
 
 {#if points && points.length > 0}
 	<!-- `isolate` keeps Leaflet's z-indexed panes below the sticky header. -->
-	<div class="isolate h-full w-full overflow-hidden rounded-lg">
+	<div
+		class="isolate h-full w-full overflow-hidden rounded-lg"
+		role="region"
+		aria-label="Route map"
+	>
 		<Map
 			bind:this={mapElement}
 			options={{

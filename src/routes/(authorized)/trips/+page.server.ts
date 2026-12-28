@@ -1,4 +1,4 @@
-// src/routes/trips/+page.server.ts
+// src/routes/(authorized)/trips/+page.server.ts
 import { db } from '#lib/server/db';
 import { trips, pauses } from '#lib/server/schema';
 import { desc, eq } from 'drizzle-orm';
@@ -18,7 +18,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 			id: trips.id,
 			name: trips.name,
 			startTime: trips.startTime,
-			isPublic: trips.isPublic
+			isPublic: trips.isPublic,
+			createdAt: trips.createdAt
 		})
 		.from(trips)
 		.where(eq(trips.userId, user.id))
@@ -55,8 +56,15 @@ const pausesSchema = v.pipe(
 	v.array(pauseSchema)
 );
 
+const tripNameSchema = v.pipe(
+	v.string(),
+	v.trim(),
+	v.minLength(1, 'Enter a trip name'),
+	v.maxLength(120, 'Trip name is too long')
+);
+
 const saveTripSchema = v.object({
-	name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)),
+	name: tripNameSchema,
 	gpxData: v.pipe(v.string(), v.minLength(1), v.maxLength(5_000_000)),
 	startTime: startTimeSchema,
 	pauses: pausesSchema,
@@ -65,13 +73,15 @@ const saveTripSchema = v.object({
 
 const updateTripSchema = v.object({
 	tripId: v.pipe(v.string(), v.minLength(1)),
-	name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)),
+	name: tripNameSchema,
 	startTime: startTimeSchema,
-	pauses: pausesSchema,
+	// Omitted means "leave the pauses untouched": a form that only edits the
+	// name must not be able to erase them.
+	pauses: v.optional(pausesSchema),
 	isPublic: v.optional(v.string())
 });
 
-const deleteTripSchema = v.object({
+const tripIdSchema = v.object({
 	tripId: v.pipe(v.string(), v.minLength(1))
 });
 
@@ -136,20 +146,22 @@ export const actions = {
 		}
 
 		await db.transaction(async (tx) => {
-			await tx
-				.update(trips)
-				.set({
-					name,
-					startTime,
-					isPublic: isPublic === 'true' ? 1 : 0,
-					updatedAt: new Date()
-				})
-				.where(eq(trips.id, tripId));
+			const updates: { name: string; startTime: Date; updatedAt: Date; isPublic?: number } = {
+				name,
+				startTime,
+				updatedAt: new Date()
+			};
+			// Omitted visibility stays untouched, like the pauses.
+			if (isPublic !== undefined) updates.isPublic = isPublic === 'true' ? 1 : 0;
 
-			await tx.delete(pauses).where(eq(pauses.tripId, tripId));
+			await tx.update(trips).set(updates).where(eq(trips.id, tripId));
 
-			if (pausesList.length > 0) {
-				await tx.insert(pauses).values(toPauseRows(tripId, pausesList));
+			if (pausesList !== undefined) {
+				await tx.delete(pauses).where(eq(pauses.tripId, tripId));
+
+				if (pausesList.length > 0) {
+					await tx.insert(pauses).values(toPauseRows(tripId, pausesList));
+				}
 			}
 		});
 
@@ -160,7 +172,7 @@ export const actions = {
 		const user = locals.user;
 		if (!user) throw redirect(302, '/auth/login?next=/trips');
 		const formData = await request.formData();
-		const parsed = v.safeParse(deleteTripSchema, Object.fromEntries(formData));
+		const parsed = v.safeParse(tripIdSchema, Object.fromEntries(formData));
 
 		if (!parsed.success) {
 			return fail(400, { error: 'Missing trip id' });
@@ -174,5 +186,44 @@ export const actions = {
 		await db.delete(trips).where(eq(trips.id, parsed.output.tripId));
 
 		return { success: true };
+	},
+
+	duplicateTrip: async ({ request, locals }) => {
+		const user = locals.user;
+		if (!user) throw redirect(302, '/auth/login?next=/trips');
+		const formData = await request.formData();
+		const parsed = v.safeParse(tripIdSchema, Object.fromEntries(formData));
+
+		if (!parsed.success) {
+			return fail(400, { error: 'Missing trip id' });
+		}
+
+		const trip = await db.query.trips.findFirst({ where: eq(trips.id, parsed.output.tripId) });
+		if (!trip || trip.userId !== user.id) {
+			return fail(403, { error: 'Unauthorized' });
+		}
+
+		const tripPauses = await db.select().from(pauses).where(eq(pauses.tripId, trip.id));
+		const copyId = nanoid();
+		const copySuffix = ' (copy)';
+		const copyName = `${trip.name.slice(0, 120 - copySuffix.length)}${copySuffix}`;
+
+		await db.transaction(async (tx) => {
+			await tx.insert(trips).values({
+				id: copyId,
+				userId: user.id,
+				name: copyName,
+				gpxData: trip.gpxData,
+				startTime: trip.startTime,
+				// A copy starts private: sharing is a deliberate choice per trip.
+				isPublic: 0
+			});
+
+			if (tripPauses.length > 0) {
+				await tx.insert(pauses).values(toPauseRows(copyId, tripPauses));
+			}
+		});
+
+		throw redirect(303, `/trips/${copyId}`);
 	}
 } satisfies Actions;

@@ -9,6 +9,7 @@
 		name: string;
 		startTime: Date;
 		isPublic: number;
+		createdAt: Date;
 	}
 
 	interface Props {
@@ -22,6 +23,22 @@
 
 	// Without a toggle the list cannot be collapsed, so show it open.
 	const open = $derived(!onToggle || expanded);
+
+	let query = $state('');
+	let sort = $state<'newest' | 'oldest' | 'name'>('newest');
+
+	const visibleTrips = $derived.by(() => {
+		const needle = query.trim().toLowerCase();
+		const filtered = needle
+			? trips.filter((trip) => trip.name.toLowerCase().includes(needle))
+			: trips;
+
+		return filtered.toSorted((a, b) => {
+			if (sort === 'name') return a.name.localeCompare(b.name);
+			const delta = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+			return sort === 'oldest' ? delta : -delta;
+		});
+	});
 </script>
 
 {#if trips.length > 0}
@@ -47,7 +64,26 @@
 
 			{#if open}
 				<div id="saved-trips-panel" class="mt-2 space-y-2">
-					{#each trips as trip (trip.id)}
+					{#if trips.length > 1}
+						<div class="flex flex-wrap items-center gap-2 pb-1">
+							<div class="input input-sm flex-1">
+								<label class="sr-only" for="trip-search">Search trips</label>
+								<input
+									id="trip-search"
+									type="search"
+									placeholder="Search trips"
+									bind:value={query}
+								/>
+							</div>
+							<select class="select select-sm w-auto" bind:value={sort} aria-label="Sort trips">
+								<option value="newest">Newest first</option>
+								<option value="oldest">Oldest first</option>
+								<option value="name">Name</option>
+							</select>
+						</div>
+					{/if}
+
+					{#each visibleTrips as trip (trip.id)}
 						<button
 							onclick={() => onTripClick(trip.id)}
 							class="btn btn-sm btn-ghost h-auto w-full justify-start py-2 text-left"
@@ -60,6 +96,10 @@
 								<span class="badge badge-success badge-xs">Public</span>
 							{/if}
 						</button>
+					{:else}
+						<p class="py-3 text-center text-sm opacity-70">
+							No trips match “{query.trim()}”.
+						</p>
 					{/each}
 				</div>
 			{/if}

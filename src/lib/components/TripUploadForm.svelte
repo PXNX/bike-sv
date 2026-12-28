@@ -57,6 +57,7 @@
 					<input
 						id="trip-name"
 						type="text"
+						maxlength="120"
 						bind:value={tripName}
 						class="input input-bordered input-sm"
 						placeholder="My bike trip"

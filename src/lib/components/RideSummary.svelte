@@ -5,9 +5,10 @@
 	interface Props {
 		plan: TripPlan;
 		sunTimes: SunTimes | null;
+		gradeAdjusted?: boolean;
 	}
 
-	let { plan, sunTimes }: Props = $props();
+	let { plan, sunTimes, gradeAdjusted = false }: Props = $props();
 
 	const afterSunset = $derived(sunTimes ? plan.arrival > sunTimes.sunset : false);
 	const beforeSunrise = $derived(sunTimes ? plan.arrival < sunTimes.sunrise : false);
@@ -15,7 +16,14 @@
 
 <div class="card bg-base-100 border-base-300 border">
 	<div class="card-body p-4">
-		<h2 class="card-title text-base md:text-lg">Ride Plan</h2>
+		<div class="flex flex-wrap items-center gap-2">
+			<h2 class="card-title text-base md:text-lg">Ride Plan</h2>
+			{#if gradeAdjusted}
+				<span class="badge badge-ghost badge-sm" title="The pace follows the route gradient">
+					Grade adjusted
+				</span>
+			{/if}
+		</div>
 
 		<div class="stats stats-vertical sm:stats-horizontal text-sm shadow-sm">
 			<div class="stat p-3">
@@ -31,6 +39,12 @@
 				<div class="stat-value text-lg">{formatDuration(plan.pausedMinutes)}</div>
 			</div>
 		</div>
+
+		{#if gradeAdjusted}
+			<p class="text-xs opacity-70">
+				Arrival and route ETAs follow the climbs and descents of the route.
+			</p>
+		{/if}
 
 		{#if afterSunset}
 			<div class="alert alert-warning mt-3 text-sm">

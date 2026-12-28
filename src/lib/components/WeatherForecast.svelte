@@ -85,20 +85,20 @@
 		{/if}
 
 		{#if open}
-			<div
+			<ul
 				id="weather-forecast-panel"
 				class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
 			>
-				{#each weatherData as weather, i (i)}
+				{#each weatherData as weather, i (`${weather.time.getTime()}-${i}`)}
 					{@const WeatherIcon = getWeatherIcon(weather.weatherCode)}
-					<div
+					<li
 						class="rounded-lg border p-4 transition-shadow hover:shadow-md {getWeatherColor(
 							weather.weatherCode
 						)}"
 					>
 						<div class="mb-3 flex items-center justify-between">
 							<div class="text-sm font-semibold opacity-80">{formatTime(weather.time)}</div>
-							<WeatherIcon class="text-2xl" />
+							<WeatherIcon class="text-2xl" aria-hidden="true" />
 						</div>
 
 						<div class="mb-3 text-3xl font-bold {getTempColor(weather.temperature)}">
@@ -122,9 +122,9 @@
 								</div>
 							{/if}
 						</div>
-					</div>
+					</li>
 				{/each}
-			</div>
+			</ul>
 		{/if}
 	</div>
 </div>

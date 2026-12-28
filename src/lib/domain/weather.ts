@@ -36,6 +36,7 @@ const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
 // A hung upstream must not hang the proxy request forever.
 const FETCH_TIMEOUT_MS = 15_000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 /** UTC calendar date `days` away from `date`, in Open-Meteo's `YYYY-MM-DD`. */
 function dayString(date: Date, days = 0): string {
@@ -76,9 +77,13 @@ export async function fetchWeatherFromOpenMeteo(
 	const utcOffsetSeconds: number = data.utc_offset_seconds ?? 0;
 
 	const weather: WeatherData[] = [];
+	const startMs = startTime.getTime();
+	const endMs = endTime.getTime();
 	for (let i = 0; i < data.hourly.time.length; i++) {
 		const time = parseOpenMeteoTime(data.hourly.time[i], utcOffsetSeconds);
-		if (time >= startTime && time <= endTime) {
+		const timeMs = time.getTime();
+		// An hourly entry covers [time, time + 1h): keep the hour a ride starts in.
+		if (timeMs <= endMs && timeMs + HOUR_MS > startMs) {
 			weather.push({
 				time,
 				temperature: data.hourly.temperature_2m[i],
@@ -161,6 +166,17 @@ export async function fetchRouteWeather(
 
 // --- Derived data ----------------------------------------------------------
 
+export type WindDirectionLabel = 'headwind' | 'tailwind' | 'crosswind' | 'mixed';
+
+/** Classifies wind components relative to their own speed. */
+export function windDirectionLabel(headwind: number, crosswind: number): WindDirectionLabel {
+	const magnitude = Math.hypot(headwind, crosswind);
+	if (magnitude === 0) return 'mixed';
+	if (Math.abs(headwind) >= magnitude * 0.34) return headwind > 0 ? 'headwind' : 'tailwind';
+	if (Math.abs(crosswind) >= magnitude * 0.34) return 'crosswind';
+	return 'mixed';
+}
+
 export function windComponent(
 	windSpeedKmh: number,
 	windFromDeg: number,
@@ -170,12 +186,58 @@ export function windComponent(
 	const headwind = windSpeedKmh * Math.cos(delta);
 	const crosswind = Math.abs(windSpeedKmh * Math.sin(delta));
 
-	let label: WindComponent['label'] = 'crosswind';
-	if (Math.abs(headwind) >= windSpeedKmh * 0.34) {
-		label = headwind > 0 ? 'headwind' : 'tailwind';
-	}
+	const direction = windDirectionLabel(headwind, crosswind);
+	const label: WindComponent['label'] =
+		direction === 'headwind' || direction === 'tailwind' ? direction : 'crosswind';
 
 	return { headwind, crosswind, label };
+}
+
+export interface WindSummary {
+	/** Mean headwind component in km/h; positive is a headwind. */
+	netHeadwindKmh: number;
+	/** Mean crosswind component in km/h. */
+	averageCrosswindKmh: number;
+	/** Mean wind speed along the route in km/h. */
+	meanSpeedKmh: number;
+	label: WindDirectionLabel | 'calm';
+	/** Route samples that carried wind data. */
+	sampled: number;
+}
+
+/** The wind a rider meets along the whole route, averaged over the samples. */
+export function summarizeWind(conditions: RouteCondition[]): WindSummary {
+	let headwindSum = 0;
+	let crosswindSum = 0;
+	let speedSum = 0;
+	let sampled = 0;
+
+	for (const condition of conditions) {
+		if (!condition.wind) continue;
+		headwindSum += condition.wind.headwind;
+		crosswindSum += Math.abs(condition.wind.crosswind);
+		speedSum += Math.hypot(condition.wind.headwind, condition.wind.crosswind);
+		sampled += 1;
+	}
+
+	if (sampled === 0) {
+		return {
+			netHeadwindKmh: 0,
+			averageCrosswindKmh: 0,
+			meanSpeedKmh: 0,
+			label: 'calm',
+			sampled: 0
+		};
+	}
+
+	const netHeadwindKmh = headwindSum / sampled;
+	const averageCrosswindKmh = crosswindSum / sampled;
+	const meanSpeedKmh = speedSum / sampled;
+	// Cancelling headwind and tailwind leaves a real wind, not calm.
+	const label: WindSummary['label'] =
+		meanSpeedKmh < 2 ? 'calm' : windDirectionLabel(netHeadwindKmh, averageCrosswindKmh);
+
+	return { netHeadwindKmh, averageCrosswindKmh, meanSpeedKmh, label, sampled };
 }
 
 export interface RouteCondition {
@@ -195,6 +257,8 @@ export interface BuildRouteConditionsOptions {
 	weather: WeatherData[];
 	averageSpeedKmh?: number;
 	sampleCount?: number;
+	/** Speed multiplier at a distance, e.g. from the route gradient. */
+	speedFactorAt?: (distanceKm: number) => number;
 }
 
 /**
@@ -208,7 +272,8 @@ export function buildRouteConditions({
 	pauses,
 	weather,
 	averageSpeedKmh = 20,
-	sampleCount = 6
+	sampleCount = 6,
+	speedFactorAt
 }: BuildRouteConditionsOptions): RouteCondition[] {
 	const totalDistanceKm = cumulativeKm.length > 0 ? cumulativeKm[cumulativeKm.length - 1] : 0;
 	if (totalDistanceKm === 0 || sampleCount < 1) return [];
@@ -227,7 +292,9 @@ export function buildRouteConditions({
 		);
 		const behind = pointAtDistance(points, cumulativeKm, Math.max(distanceKm - 0.25, 0));
 		const heading = ahead && behind ? bearing(behind, ahead) : 0;
-		const arrival = estimateArrivalTime(startTime, distanceKm, pauses, averageSpeedKmh);
+		const arrival = estimateArrivalTime(startTime, distanceKm, pauses, averageSpeedKmh, {
+			speedFactorAt
+		});
 		const weatherAtArrival = closestWeather(weather, arrival);
 
 		conditions.push({
@@ -291,15 +358,21 @@ function upperBound(weather: WeatherData[], timeMs: number): number {
 }
 
 /**
- * Forecast entries whose time lies inside `[start, end]`. Binary search over
- * the ascending forecast; unsorted input falls back to a filter.
+ * Forecast entries whose hour overlaps `[start, end]`: an hourly entry at
+ * `time` covers `[time, time + 1h)`, so a ride starting at 10:15 still sees
+ * the 10:00 forecast. Binary search over the ascending forecast; unsorted
+ * input falls back to a filter.
  */
 export function weatherWindow(weather: WeatherData[], start: Date, end: Date): WeatherData[] {
 	const startMs = start.getTime();
 	const endMs = end.getTime();
 	if (startMs > endMs) return [];
-	if (!isAscending(weather)) return weather.filter((w) => w.time >= start && w.time <= end);
-	return weather.slice(lowerBound(weather, startMs), upperBound(weather, endMs));
+	const overlaps = (entry: WeatherData) => {
+		const time = entry.time.getTime();
+		return time <= endMs && time + HOUR_MS > startMs;
+	};
+	if (!isAscending(weather)) return weather.filter(overlaps);
+	return weather.slice(upperBound(weather, startMs - HOUR_MS), upperBound(weather, endMs));
 }
 
 /** Hourly weather entry closest to `time`, or undefined without data. */

@@ -3,15 +3,29 @@
 	import { resolve } from '$app/paths';
 	import { parseGPX, type ParsedGPX } from '#lib/domain/gpx';
 	import { pointAtDistance } from '#lib/domain/geo';
-	import { DEFAULT_AVERAGE_SPEED_KMH, planTrip, type Pause } from '#lib/domain/trip';
-	import { analyzeTrip, compareDepartures, type TripAnalysis } from '#lib/domain/analysis';
+	import { createSpeedFactor } from '#lib/domain/pacing';
+	import {
+		DEFAULT_AVERAGE_SPEED_KMH,
+		dateInputValue,
+		planTrip,
+		timeInputValue,
+		type Pause
+	} from '#lib/domain/trip';
+	import {
+		analyzeTrip,
+		compareDepartures,
+		formatAnalysisAnnouncement,
+		type TripAnalysis
+	} from '#lib/domain/analysis';
 	import { fetchRouteWeather, type RouteWeather } from '#lib/domain/weather';
 	import { getClothingRecommendations } from '#lib/utils/clothing';
+	import { followActionRedirect } from '#lib/utils/actions';
 
 	import TripUploadForm from '#lib/components/TripUploadForm.svelte';
 	import TripMap from '#lib/components/TripMap.svelte';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import RideSummary from '#lib/components/RideSummary.svelte';
+	import RideAlerts from '#lib/components/RideAlerts.svelte';
 	import DepartureComparison from '#lib/components/DepartureComparison.svelte';
 	import RouteConditions from '#lib/components/RouteConditions.svelte';
 	import SunChart from '#lib/components/SunChart.svelte';
@@ -64,6 +78,13 @@
 	);
 
 	let tripEndTime = $derived.by(() => (analysis ? analysis.plan.arrival : null));
+
+	// The same grade-adjusted speed model for the local plan, the departure
+	// comparison and the analysis, so their ETAs agree.
+	function speedFactorFor(parsed: ParsedGPX | null) {
+		return parsed ? createSpeedFactor(parsed.points, parsed.cumulativeKm) : undefined;
+	}
+	let speedFactorAt = $derived(speedFactorFor(gpxData));
 
 	let departures = $derived.by(() => {
 		if (!gpxData || !tripStartDateTime || !weather) return [];
@@ -153,9 +174,8 @@
 	}
 
 	function selectDeparture(departure: Date) {
-		const pad = (n: number) => String(n).padStart(2, '0');
-		startDate = `${departure.getFullYear()}-${pad(departure.getMonth() + 1)}-${pad(departure.getDate())}`;
-		startTime = `${pad(departure.getHours())}:${pad(departure.getMinutes())}`;
+		startDate = dateInputValue(departure);
+		startTime = timeInputValue(departure);
 	}
 
 	function weatherKey(end: Date): string {
@@ -194,7 +214,8 @@
 				tripStartDateTime,
 				pauses,
 				averageSpeed,
-				gpxData.points.at(-1)
+				gpxData.points.at(-1),
+				speedFactorAt ? { speedFactorAt } : undefined
 			);
 
 			// Fetch the whole day: the departure comparison needs the hours after
@@ -255,13 +276,9 @@
 				throw new Error(body?.data?.error ?? `Save failed (${response.status})`);
 			}
 
-			// The action redirects to the saved trip; follow it client-side instead
-			// of reloading the whole app. The URL comes from the server, so there
-			// is no static route id to resolve.
-			if (response.redirected) {
-				// eslint-disable-next-line svelte/no-navigation-without-resolve
-				await goto(response.url);
-			}
+			// The action redirects to the saved trip; follow it client-side
+			// instead of reloading the whole app.
+			await followActionRedirect(response);
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : 'Could not save the trip';
 		} finally {
@@ -277,7 +294,7 @@
 		if (key === analyzedKey) return;
 		analyzedKey = key;
 
-		const timeoutId = setTimeout(runAnalysis, pauses.length > 0 ? 350 : 0);
+		const timeoutId = setTimeout(runAnalysis, 350);
 		return () => clearTimeout(timeoutId);
 	});
 </script>
@@ -338,8 +355,15 @@
 			></progress>
 		{/if}
 
+		<!-- Announce the finished analysis only; a loading text would re-announce on every edit. -->
+		<div class="sr-only" role="status" aria-live="polite">
+			{#if analysis}
+				{formatAnalysisAnnouncement(analysis)}
+			{/if}
+		</div>
+
 		{#if errorMessage}
-			<div class="alert alert-error mt-4">
+			<div class="alert alert-error mt-4" role="alert">
 				<span class="text-sm">{errorMessage}</span>
 				<button class="btn btn-sm" onclick={runAnalysis}>Retry</button>
 			</div>
@@ -376,7 +400,16 @@
 			<!-- Analysis column -->
 			<div class="space-y-4">
 				{#if analysis}
-					<RideSummary plan={analysis.plan} sunTimes={weather?.sun ?? null} />
+					<RideSummary
+						plan={analysis.plan}
+						sunTimes={weather?.sun ?? null}
+						gradeAdjusted={analysis.gradeAdjusted}
+					/>
+					<RideAlerts
+						alerts={analysis.alerts}
+						rainWindows={analysis.rainWindows}
+						hasForecast={analysis.windowWeather.length > 0}
+					/>
 					<DepartureComparison options={departures} onSelect={selectDeparture} />
 				{:else if loading}
 					<div class="skeleton h-32 w-full"></div>
@@ -392,7 +425,7 @@
 				{/if}
 
 				{#if analysis}
-					<RouteConditions conditions={analysis.conditions} />
+					<RouteConditions conditions={analysis.conditions} wind={analysis.wind} />
 				{:else if loading}
 					<div class="skeleton h-28 w-full"></div>
 				{/if}
