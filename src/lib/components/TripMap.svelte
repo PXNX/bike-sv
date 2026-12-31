@@ -170,7 +170,7 @@
 			<Polyline
 				latLngs={routeCoordinates}
 				options={{
-					color: '#3b82f6',
+					color: '#5aa9f9',
 					weight: 4,
 					opacity: 0.8
 				}}
@@ -211,7 +211,7 @@
 	</div>
 {:else}
 	<div class="bg-base-200 flex h-full min-h-[200px] items-center justify-center rounded-lg">
-		<p class="text-sm opacity-50">No route data available</p>
+		<p class="text-base-content/70 text-sm">No route data available</p>
 	</div>
 {/if}
 
@@ -246,30 +246,28 @@
 	}
 
 	.marker-label {
-		font-size: 11px;
+		font-size: 10px;
 		font-weight: 600;
-		background: white;
+		background: rgba(14, 20, 28, 0.92);
+		color: #f8fafc;
 		padding: 2px 6px;
-		border-radius: 4px;
-		box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+		border-radius: 999px;
+		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 		white-space: nowrap;
-		display: none;
-	}
-
-	.marker-simple:hover .marker-label {
 		display: block;
 	}
 
 	.marker-start .marker-dot {
-		background: #10b981;
+		background: var(--color-start, #10b981);
 	}
 
 	.marker-end .marker-dot {
-		background: #ef4444;
+		background: var(--color-finish, #ef4444);
 	}
 
 	.marker-pause .marker-dot {
-		background: #f59e0b;
+		background: var(--color-pause, #f59e0b);
+		color: #141a22;
 		width: 22px;
 		height: 22px;
 		font-size: 11px;

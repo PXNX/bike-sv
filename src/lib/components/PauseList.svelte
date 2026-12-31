@@ -1,9 +1,8 @@
-<!-- src/lib/components/PauseList.svelte -->
 <script lang="ts">
 	import IconChevronDown from '~icons/fluent/chevron-down-20-regular';
 	import IconChevronUp from '~icons/fluent/chevron-up-20-regular';
 	import IconDelete from '~icons/fluent/delete-20-regular';
-	import FluentEmojiCoffee from '~icons/fluent-emoji/hot-beverage';
+	import IconFood from '~icons/fluent/food-20-regular';
 	import type { Pause } from '#lib/domain/trip';
 
 	interface Props {
@@ -15,53 +14,69 @@
 	}
 
 	let { pauses, expanded = true, onToggle, onRemove, onUpdateDuration }: Props = $props();
+	const editable = $derived(Boolean(onRemove || onUpdateDuration));
+	const open = $derived(!onToggle || expanded);
 </script>
 
-<div class="card bg-base-100 border-base-300 border">
-	<div class="card-body p-4">
-		{#if onToggle}
+<div class="surface surface-body">
+	{#if onToggle}
+		<h2 class="section-title">
 			<button
+				type="button"
 				onclick={onToggle}
-				class="flex w-full items-center justify-between text-left"
-				aria-expanded={expanded}
+				class="flex w-full items-center justify-between gap-2 text-left"
+				aria-expanded={open}
 				aria-controls="pause-list-panel"
 			>
-				<span class="card-title flex items-center gap-2 text-base md:text-lg">
-					<FluentEmojiCoffee class="text-xl" />
-					Pauses ({pauses.length})
+				<span class="flex items-center gap-3">
+					<span class="icon-chip bg-pause/15 text-pause">
+						<IconFood class="size-5" aria-hidden="true" />
+					</span>
+					<span>
+						Pauses <span class="text-base-content/60 font-normal">({pauses.length})</span>
+					</span>
 				</span>
-				{#if expanded}
-					<IconChevronUp class="text-xl" />
+				{#if open}
+					<IconChevronUp class="text-base-content/60 size-5" aria-hidden="true" />
 				{:else}
-					<IconChevronDown class="text-xl" />
+					<IconChevronDown class="text-base-content/60 size-5" aria-hidden="true" />
 				{/if}
 			</button>
-		{:else}
-			<h2 class="card-title flex items-center gap-2 text-base md:text-lg">
-				<FluentEmojiCoffee class="text-xl" />
-				Pauses ({pauses.length})
+		</h2>
+	{:else}
+		<div class="flex items-center gap-3">
+			<span class="icon-chip bg-pause/15 text-pause">
+				<IconFood class="size-5" aria-hidden="true" />
+			</span>
+			<h2 class="section-title">
+				Pauses <span class="text-base-content/60 font-normal">({pauses.length})</span>
 			</h2>
-		{/if}
+		</div>
+	{/if}
 
-		{#if expanded}
-			<div id="pause-list-panel" class="mt-3 space-y-3">
-				{#if pauses.length === 0}
-					<p class="py-4 text-center text-sm opacity-50">
-						No pauses added yet. Click on the map to add a pause.
-					</p>
-				{:else}
-					{#each pauses as pause, i (i)}
-						<div
-							class="has-[:focus-visible]:ring-primary/40 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 transition-shadow has-[:focus-visible]:ring-2"
-						>
-							<div class="flex items-center justify-between gap-3">
-								<div class="flex-1">
-									<div class="text-sm font-semibold">Pause {i + 1}</div>
-									<div class="text-xs opacity-70">{pause.distanceKm.toFixed(1)} km</div>
+	{#if open}
+		<div id="pause-list-panel" class="mt-4 space-y-2.5">
+			{#if pauses.length === 0}
+				<p class="text-base-content/65 py-3 text-center text-sm">
+					{editable
+						? 'No pauses yet. Click the map to add a rest stop.'
+						: 'No pauses planned for this trip.'}
+				</p>
+			{:else}
+				{#each pauses as pause, i (i)}
+					<div class="border-pause/30 bg-pause/10 rounded-xl border p-3">
+						<div class="flex items-center justify-between gap-3">
+							<div class="min-w-0 flex-1">
+								<div class="text-sm font-semibold">Pause {i + 1}</div>
+								<div class="text-base-content/65 mt-0.5 text-xs tabular-nums">
+									{pause.distanceKm.toFixed(1)} km
 								</div>
+							</div>
 
-								<div class="flex items-center gap-2">
-									{#if onUpdateDuration}
+							<div class="flex items-center gap-2">
+								{#if onUpdateDuration}
+									<label class="input input-sm w-20 gap-1">
+										<span class="sr-only">Pause {i + 1} duration in minutes</span>
 										<input
 											type="number"
 											min="1"
@@ -74,28 +89,31 @@
 													onUpdateDuration(i, Math.min(120, Math.max(1, val)));
 												}
 											}}
-											class="input input-sm input-bordered field-sizing-content min-w-16 text-center"
+											class="w-full text-center text-sm"
 										/>
-										<span class="text-xs opacity-70">min</span>
-									{:else}
-										<span class="text-sm font-medium">{pause.durationMinutes} min</span>
-									{/if}
+										<span class="text-base-content/60 text-xs">min</span>
+									</label>
+								{:else}
+									<span class="badge badge-warning badge-soft badge-sm">
+										{pause.durationMinutes} min
+									</span>
+								{/if}
 
-									{#if onRemove}
-										<button
-											onclick={() => onRemove(i)}
-											class="btn btn-ghost btn-sm btn-square"
-											aria-label={`Remove pause ${i + 1}`}
-										>
-											<IconDelete class="text-lg" />
-										</button>
-									{/if}
-								</div>
+								{#if onRemove}
+									<button
+										type="button"
+										onclick={() => onRemove(i)}
+										class="btn btn-ghost btn-sm btn-square min-h-10 min-w-10"
+										aria-label={`Remove pause ${i + 1}`}
+									>
+										<IconDelete class="text-base-content/70 size-4" aria-hidden="true" />
+									</button>
+								{/if}
 							</div>
 						</div>
-					{/each}
-				{/if}
-			</div>
-		{/if}
-	</div>
+					</div>
+				{/each}
+			{/if}
+		</div>
+	{/if}
 </div>

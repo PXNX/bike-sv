@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
+	import IconShield from '~icons/fluent/shield-checkmark-20-regular';
 
 	const STORAGE_KEY = 'cookie-consent';
 
@@ -17,21 +18,30 @@
 </script>
 
 {#if visible}
-	<div class="fixed inset-x-0 bottom-0 z-50 p-4 sm:p-6" role="dialog" aria-label="Cookie consent">
+	<div class="fixed inset-x-0 bottom-0 z-50 p-3 sm:p-5" role="dialog" aria-label="Cookie consent">
 		<div
-			class="alert alert-vertical bg-base-100 border-base-300 sm:alert-horizontal mx-auto max-w-3xl shadow-lg transition-all duration-300 starting:translate-y-4 starting:opacity-0"
+			class="surface shadow-pop mx-auto flex max-w-3xl flex-col gap-3 p-4 transition-all duration-300 sm:flex-row sm:items-center sm:gap-4 sm:p-5 starting:translate-y-4 starting:opacity-0"
 		>
-			<div class="flex-1">
-				<h3 class="font-semibold">This website uses cookies</h3>
-				<p class="mt-1 text-sm opacity-70">
+			<span
+				class="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-xl"
+			>
+				<IconShield class="size-5" aria-hidden="true" />
+			</span>
+			<div class="min-w-0 flex-1">
+				<h2 class="text-sm font-semibold">This website uses cookies</h2>
+				<p class="text-base-content/70 mt-1 text-sm leading-relaxed">
 					We use a necessary session cookie to keep you signed in, and local storage to remember
 					this choice. Details in the
-					<a href={resolve('/privacy-policy')} class="link">privacy policy</a>.
+					<a href={resolve('/privacy-policy')} class="link link-primary">privacy policy</a>.
 				</p>
 			</div>
-			<div class="flex gap-2">
-				<button class="btn btn-ghost" onclick={() => choose('declined')}> Decline </button>
-				<button class="btn btn-primary" onclick={() => choose('accepted')}> Accept </button>
+			<div class="flex shrink-0 gap-2">
+				<button type="button" class="btn btn-ghost btn-sm" onclick={() => choose('declined')}>
+					Decline
+				</button>
+				<button type="button" class="btn btn-primary btn-sm" onclick={() => choose('accepted')}>
+					Accept
+				</button>
 			</div>
 		</div>
 	</div>

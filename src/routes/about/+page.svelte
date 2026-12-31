@@ -1,10 +1,47 @@
 <script lang="ts">
+	/* eslint-disable svelte/no-navigation-without-resolve */
 	import { resolve } from '$app/paths';
 	import IconBike from '~icons/fluent/vehicle-bicycle-20-regular';
-	import IconOpen from '~icons/fluent/open-24-regular';
-	import IconIcons from '~icons/fluent/icons-24-regular';
+	import IconOpen from '~icons/fluent/open-20-regular';
+	import IconIcons from '~icons/fluent/shapes-20-regular';
 	import IconMap from '~icons/fluent/map-20-regular';
 	import IconWeather from '~icons/fluent/weather-partly-cloudy-day-20-regular';
+	import IconLock from '~icons/fluent/lock-closed-20-regular';
+	import IconUpload from '~icons/fluent/arrow-upload-20-regular';
+
+	const credits = [
+		{
+			name: 'Open-Meteo',
+			description: 'Free weather forecast and sun times data',
+			href: 'https://open-meteo.com/',
+			icon: IconWeather
+		},
+		{
+			name: 'OpenStreetMap',
+			description: 'The map data behind every route view',
+			href: 'https://www.openstreetmap.org/copyright',
+			icon: IconMap
+		},
+		{
+			name: 'CyclOSM',
+			description: 'Cycling-focused OpenStreetMap map style',
+			href: 'https://www.cyclosm.org/',
+			icon: IconBike
+		},
+		{
+			name: 'Iconify',
+			description: 'Open source icon sets used across the app',
+			href: 'https://icon-sets.iconify.design/',
+			icon: IconIcons
+		}
+	] as const;
+
+	const steps = [
+		'Your GPX file is parsed directly in the browser, and the route is drawn with OpenStreetMap data on the CyclOSM cycling style.',
+		'Weather is requested from Open-Meteo for the midpoint of your route and the time range of your trip.',
+		'Daylight times are used to flag rides that start before sunrise or end after sunset, and to recommend lights and visibility gear.',
+		'Saved trips are stored with your account and can be shared with a link.'
+	] as const;
 </script>
 
 <svelte:head>
@@ -12,123 +49,99 @@
 	<meta name="description" content="What the Bike Trip Weather Analyzer does and how it works." />
 </svelte:head>
 
-<div class="mx-auto w-full max-w-3xl px-6 py-12">
-	<header class="mb-10 text-center">
-		<div class="bg-primary/10 mb-4 inline-flex rounded-2xl p-4">
-			<IconBike class="text-primary size-12" />
-		</div>
-		<h1 class="text-3xl font-bold text-balance">About</h1>
-		<p class="mt-2 text-sm text-pretty opacity-70">Weather-aware planning for bike trips</p>
+<div class="page-container-narrow py-8 md:py-12">
+	<header class="mb-8">
+		<p class="eyebrow">About this app</p>
+		<h1 class="mt-1 text-3xl font-bold tracking-tight md:text-4xl">About</h1>
+		<p class="text-base-content/70 mt-2 max-w-2xl text-base leading-relaxed">
+			Weather-aware planning for bike trips: route, forecast, daylight and gear in one place.
+		</p>
 	</header>
 
-	<div class="space-y-6">
-		<section class="card bg-base-100 border-base-300 border">
-			<div class="card-body">
-				<h2 class="card-title">What is this?</h2>
-				<p class="opacity-80">
+	<div class="grid gap-4 md:grid-cols-2">
+		<section class="surface surface-body">
+			<span class="icon-chip bg-primary/10 text-primary">
+				<IconBike class="size-5" aria-hidden="true" />
+			</span>
+			<h2 class="section-title mt-4">What is this?</h2>
+			<div class="text-base-content/80 mt-3 space-y-3 text-sm leading-relaxed">
+				<p>
 					Bike Trip Weather Analyzer helps you plan a ride around the weather. Upload a GPX route
 					from your GPS app or route planner and the app shows the route on a map, the hourly
 					weather along it for your planned start time, a sun timeline, and clothing recommendations
 					for the conditions.
 				</p>
-				<p class="opacity-80">
+				<p>
 					You can add rest stops (pauses) with their duration, and save or share the finished trip
 					for later.
 				</p>
 			</div>
 		</section>
 
-		<section class="card bg-base-100 border-base-300 border">
-			<div class="card-body">
-				<h2 class="card-title">
-					<IconMap class="text-primary" />
-					How it works
-				</h2>
-				<ul class="list-inside list-disc space-y-2 opacity-80">
-					<li>
-						Your GPX file is parsed directly in your browser, and the route is drawn with
-						OpenStreetMap data on the CyclOSM cycling style.
-					</li>
-					<li>
-						Weather is requested from Open-Meteo for the midpoint of your route and the time range
-						of your trip.
-					</li>
-					<li>
-						Daylight times are used to flag rides that start before sunrise or end after sunset, and
-						to recommend lights and visibility gear.
-					</li>
-					<li>Saved trips are stored with your account and can be shared with a link.</li>
-				</ul>
-			</div>
-		</section>
-
-		<section class="card bg-base-100 border-base-300 border">
-			<div class="card-body">
-				<h2 class="card-title">
-					<IconIcons class="text-primary" />
-					Credits
-				</h2>
-				<p class="opacity-80">
-					This app would not exist without a few open projects. Check them out:
-				</p>
-				<ul class="space-y-2">
-					<li>
-						<a
-							class="link link-primary inline-flex items-center gap-1"
-							href="https://open-meteo.com/"
-							target="_blank"
-							rel="noopener noreferrer"
+		<section class="surface surface-body">
+			<span class="icon-chip bg-accent/15 text-accent">
+				<IconMap class="size-5" aria-hidden="true" />
+			</span>
+			<h2 class="section-title mt-4">How it works</h2>
+			<ol class="text-base-content/80 mt-3 space-y-3 text-sm leading-relaxed">
+				{#each steps as step, index (step)}
+					<li class="flex gap-3">
+						<span
+							class="bg-base-200 text-primary mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
 						>
-							<IconWeather /> Open-Meteo – free weather data
-							<IconOpen class="size-4" />
-						</a>
+							{index + 1}
+						</span>
+						<span>{step}</span>
 					</li>
-					<li>
-						<a
-							class="link link-primary inline-flex items-center gap-1"
-							href="https://www.openstreetmap.org/copyright"
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<IconMap /> OpenStreetMap – map data
-							<IconOpen class="size-4" />
-						</a>
-					</li>
-					<li>
-						<a
-							class="link link-primary inline-flex items-center gap-1"
-							href="https://www.cyclosm.org/"
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<IconMap /> CyclOSM – cycling map style
-							<IconOpen class="size-4" />
-						</a>
-					</li>
-					<li>
-						<a
-							class="link link-primary inline-flex items-center gap-1"
-							href="https://icon-sets.iconify.design/"
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<IconIcons /> Iconify – icons
-							<IconOpen class="size-4" />
-						</a>
-					</li>
-				</ul>
-			</div>
-		</section>
-
-		<section class="card bg-base-100 border-base-300 border">
-			<div class="card-body">
-				<h2 class="card-title">Your data</h2>
-				<p class="opacity-80">
-					Routes are only stored when you save a trip. See the
-					<a class="link link-primary" href={resolve('/privacy-policy')}>privacy policy</a> for what is
-					stored and which third-party services are contacted.
-				</p>
-			</div>
+				{/each}
+			</ol>
 		</section>
 	</div>
+
+	<section class="surface surface-body mt-4">
+		<div class="flex items-center gap-3">
+			<span class="icon-chip bg-primary/10 text-primary">
+				<IconUpload class="size-5" aria-hidden="true" />
+			</span>
+			<div>
+				<h2 class="section-title">Credits</h2>
+				<p class="text-base-content/65 mt-0.5 text-sm">This app is built on open projects.</p>
+			</div>
+		</div>
+		<ul class="mt-4 grid gap-3 sm:grid-cols-2">
+			{#each credits as credit (credit.name)}
+				{@const Icon = credit.icon}
+				<li>
+					<a
+						class="border-base-300 bg-base-200/50 hover:border-primary/40 hover:bg-base-200 flex items-center gap-3 rounded-xl border p-3 transition-colors"
+						href={credit.href}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						<span class="icon-chip bg-primary/10 text-primary">
+							<Icon class="size-4" aria-hidden="true" />
+						</span>
+						<span class="min-w-0 flex-1">
+							<span class="block text-sm font-semibold">{credit.name}</span>
+							<span class="text-base-content/65 block text-xs">{credit.description}</span>
+						</span>
+						<IconOpen class="text-base-content/60 size-4 shrink-0" aria-hidden="true" />
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+
+	<section
+		class="border-primary/25 bg-primary/10 rounded-box mt-4 flex flex-wrap items-center gap-3 border p-4"
+	>
+		<span class="icon-chip bg-primary/15 text-primary">
+			<IconLock class="size-5" aria-hidden="true" />
+		</span>
+		<p class="text-base-content/80 min-w-0 flex-1 text-sm leading-relaxed">
+			Routes are only stored when you save a trip. See the
+			<a class="link link-primary" href={resolve('/privacy-policy')}>privacy policy</a> for what is stored
+			and which third-party services are contacted.
+		</p>
+	</section>
 </div>

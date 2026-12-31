@@ -1,13 +1,66 @@
 @import 'tailwindcss';
 
 @plugin 'daisyui' {
-	themes: dark --default;
+	themes: false;
+}
+
+@plugin 'daisyui/theme' {
+	name: 'biketrip';
+	default: true;
+	prefersdark: true;
+	color-scheme: dark;
+
+	--color-base-100: oklch(25% 0.016 252);
+	--color-base-200: oklch(21.5% 0.014 252);
+	--color-base-300: oklch(18% 0.012 252);
+	--color-base-content: oklch(96% 0.012 250);
+
+	--color-primary: oklch(68% 0.15 240);
+	--color-primary-content: oklch(18% 0.04 240);
+	--color-secondary: oklch(72% 0.12 200);
+	--color-secondary-content: oklch(20% 0.04 210);
+	--color-accent: oklch(80% 0.15 80);
+	--color-accent-content: oklch(25% 0.06 70);
+	--color-neutral: oklch(30% 0.015 250);
+	--color-neutral-content: oklch(92% 0.01 250);
+
+	--color-info: oklch(74% 0.13 225);
+	--color-info-content: oklch(20% 0.04 240);
+	--color-success: oklch(76% 0.16 155);
+	--color-success-content: oklch(20% 0.05 160);
+	--color-warning: oklch(82% 0.15 80);
+	--color-warning-content: oklch(24% 0.06 65);
+	--color-error: oklch(70% 0.19 25);
+	--color-error-content: oklch(20% 0.05 20);
+
+	--radius-selector: 0.5rem;
+	--radius-field: 0.5rem;
+	--radius-box: 0.75rem;
+	--size-selector: 0.25rem;
+	--size-field: 0.25rem;
+	--border: 1px;
+	--depth: 0;
+	--noise: 0;
 }
 
 @plugin '@tailwindcss/typography';
 
 @theme {
-	--font-sans: 'HPSimplified', system-ui, sans-serif;
+	--font-sans: 'HPSimplified', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+	--color-route: oklch(68% 0.15 240);
+	--color-start: oklch(76% 0.16 155);
+	--color-finish: oklch(70% 0.19 25);
+	--color-pause: oklch(82% 0.15 80);
+	--color-sun: oklch(82% 0.15 80);
+	--color-rain: oklch(74% 0.13 225);
+	--color-night: oklch(62% 0.14 280);
+	--color-cold: oklch(80% 0.11 210);
+	--color-mild: oklch(80% 0.13 150);
+	--color-hot: oklch(78% 0.14 55);
+
+	--shadow-pop: 0 12px 28px -8px rgb(0 0 0 / 0.55);
 }
 
 @font-face {
@@ -19,8 +72,75 @@
 }
 
 :root {
-	/* Match daisyUI's dark theme for native controls, scrollbars and form widgets. */
 	color-scheme: dark;
+}
+
+@layer base {
+	html {
+		scroll-behavior: smooth;
+	}
+
+	body {
+		background-color: var(--color-base-200);
+		color: var(--color-base-content);
+		-webkit-font-smoothing: antialiased;
+		text-rendering: optimizeLegibility;
+		background-image:
+			radial-gradient(
+				70rem 45rem at 90% -15%,
+				color-mix(in oklab, var(--color-primary) 12%, transparent),
+				transparent 60%
+			),
+			radial-gradient(
+				55rem 40rem at -10% 5%,
+				color-mix(in oklab, var(--color-accent) 8%, transparent),
+				transparent 55%
+			);
+		background-attachment: fixed;
+	}
+
+	:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 2px;
+	}
+}
+
+@layer components {
+	.page-container {
+		@apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+	}
+
+	.page-container-narrow {
+		@apply mx-auto w-full max-w-4xl px-4 sm:px-6 lg:px-8;
+	}
+
+	.surface {
+		@apply rounded-box border-base-300 bg-base-100 border;
+	}
+
+	.surface-body {
+		@apply p-4 sm:p-5;
+	}
+
+	.section-title {
+		@apply flex items-center gap-2 text-base leading-snug font-semibold tracking-tight;
+	}
+
+	.eyebrow {
+		@apply text-primary text-xs font-semibold tracking-[0.18em] uppercase;
+	}
+
+	.icon-chip {
+		@apply flex size-9 shrink-0 items-center justify-center rounded-xl;
+	}
+
+	.stat-tile {
+		@apply border-base-300 bg-base-200/60 rounded-xl border p-3;
+	}
+
+	.text-muted {
+		color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+	}
 }
 
 /* Keep the header stable while pages cross-fade with the View Transitions API. */
@@ -29,6 +149,18 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+
+	*,
+	::before,
+	::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+
 	::view-transition-group(*),
 	::view-transition-old(*),
 	::view-transition-new(*) {

@@ -1,5 +1,10 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import IconClock from '~icons/fluent/clock-20-regular';
+	import IconWarning from '~icons/fluent/warning-20-regular';
+	import IconGlobe from '~icons/fluent/globe-20-regular';
+	import IconDatabase from '~icons/fluent/database-20-regular';
+	import IconServer from '~icons/fluent/server-20-regular';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -14,6 +19,44 @@
 	const maxTripsPerDay = $derived(
 		Math.max(1, ...data.tripsPerDay.map((entry) => Number(entry.value)))
 	);
+
+	const summaryCards = $derived([
+		{
+			label: 'Requests',
+			value: String(metrics.requests.total),
+			detail: `${metrics.requests.perMinute.toFixed(1)} per minute`,
+			icon: IconServer,
+			tone: 'text-primary bg-primary/10'
+		},
+		{
+			label: 'Errors',
+			value: String(metrics.requests.errors),
+			detail: `${(errorRate * 100).toFixed(1)}% of requests`,
+			icon: IconWarning,
+			tone: errorRate > 0.05 ? 'text-error bg-error/10' : 'text-base-content/70 bg-base-200'
+		},
+		{
+			label: 'Rate limited',
+			value: String(metrics.requests.rateLimited),
+			detail: 'rejected by the token bucket',
+			icon: IconClock,
+			tone: 'text-warning bg-warning/10'
+		},
+		{
+			label: 'Weather cache',
+			value: `${hitRate}%`,
+			detail: `${metrics.weather.cacheHits} hits · ${metrics.weather.cacheMisses} misses`,
+			icon: IconGlobe,
+			tone: 'text-info bg-info/10'
+		},
+		{
+			label: 'Open-Meteo',
+			value: formatMs(metrics.weather.upstreamAvgMs),
+			detail: `${metrics.weather.upstreamFailures} failed upstream request(s)`,
+			icon: IconGlobe,
+			tone: 'text-accent bg-accent/10'
+		}
+	]);
 
 	function formatMs(ms: number): string {
 		return ms >= 10 ? `${ms.toFixed(0)} ms` : `${ms.toFixed(1)} ms`;
@@ -41,201 +84,193 @@
 	<title>Admin | Bike Trip Weather Analyzer</title>
 </svelte:head>
 
-<div class="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 md:px-6">
-	<div class="flex flex-wrap items-end justify-between gap-2">
+<div class="page-container space-y-6 py-6 md:py-8">
+	<header class="flex flex-wrap items-end justify-between gap-3">
 		<div>
-			<h1 class="text-2xl font-bold md:text-3xl">Admin</h1>
-			<p class="mt-1 text-sm opacity-70">
+			<p class="eyebrow">Operations</p>
+			<h1 class="mt-1 text-2xl font-bold tracking-tight md:text-3xl">Admin</h1>
+			<p class="text-base-content/70 mt-1.5 max-w-2xl text-sm">
 				Telemetry from this server instance and the current database state.
 			</p>
 		</div>
-		<span class="badge badge-ghost badge-sm">uptime {formatUptime(metrics.uptimeMs)}</span>
-	</div>
+		<span class="badge badge-ghost badge-lg gap-1.5 font-normal">
+			<IconClock class="size-4" aria-hidden="true" />
+			uptime {formatUptime(metrics.uptimeMs)}
+		</span>
+	</header>
 
-	<!-- Requests -->
-	<div class="stats bg-base-100 border-base-300 w-full border shadow-sm">
-		<div class="stat">
-			<div class="stat-title">Requests</div>
-			<div class="stat-value text-2xl">{metrics.requests.total}</div>
-			<div class="stat-desc">{metrics.requests.perMinute.toFixed(1)} per minute</div>
-		</div>
-		<div class="stat">
-			<div class="stat-title">Errors</div>
-			<div class="stat-value text-2xl" class:text-error={errorRate > 0.05}>
-				{metrics.requests.errors}
+	<dl class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
+		{#each summaryCards as card (card.label)}
+			{@const Icon = card.icon}
+			<div class="surface p-4">
+				<dt class="text-base-content/65 flex items-center gap-2 text-xs font-medium">
+					<span class="icon-chip size-7 rounded-lg {card.tone}">
+						<Icon class="size-4" aria-hidden="true" />
+					</span>
+					{card.label}
+				</dt>
+				<dd class="mt-3">
+					<span class="block text-2xl font-semibold tracking-tight tabular-nums">
+						{card.value}
+					</span>
+					<span class="text-base-content/60 mt-1 block text-xs">{card.detail}</span>
+				</dd>
 			</div>
-			<div class="stat-desc">{(errorRate * 100).toFixed(1)}% of requests</div>
-		</div>
-		<div class="stat">
-			<div class="stat-title">Rate limited</div>
-			<div class="stat-value text-2xl">{metrics.requests.rateLimited}</div>
-			<div class="stat-desc">rejected by the token bucket</div>
-		</div>
-		<div class="stat">
-			<div class="stat-title">Weather cache</div>
-			<div class="stat-value text-2xl">{hitRate}%</div>
-			<div class="stat-desc">
-				{metrics.weather.cacheHits} hits · {metrics.weather.cacheMisses} misses
-			</div>
-		</div>
-		<div class="stat">
-			<div class="stat-title">Open-Meteo</div>
-			<div class="stat-value text-2xl">{formatMs(metrics.weather.upstreamAvgMs)}</div>
-			<div class="stat-desc">
-				{metrics.weather.upstreamFailures} failed upstream request(s)
-			</div>
-		</div>
-	</div>
+		{/each}
+	</dl>
 
-	<div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-		<div class="space-y-6">
-			<!-- Route latency -->
-			<div class="card bg-base-100 border-base-300 border">
-				<div class="card-body p-4">
-					<h2 class="card-title text-base md:text-lg">Routes by request count</h2>
-					{#if metrics.routes.length === 0}
-						<p class="text-sm opacity-70">No requests recorded on this instance yet.</p>
-					{:else}
-						<div class="overflow-x-auto">
-							<table class="table-sm table">
-								<thead>
+	<div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] xl:gap-6">
+		<div class="min-w-0 space-y-4 xl:space-y-6">
+			<section class="surface surface-body min-w-0" aria-labelledby="routes-title">
+				<h2 id="routes-title" class="section-title">Routes by request count</h2>
+				{#if metrics.routes.length === 0}
+					<p class="text-base-content/70 mt-3 text-sm">
+						No requests recorded on this instance yet.
+					</p>
+				{:else}
+					<div class="border-base-300 mt-3 overflow-x-auto rounded-xl border">
+						<table class="table-sm table">
+							<caption class="sr-only">Request counts and latency by route</caption>
+							<thead>
+								<tr>
+									<th>Route</th>
+									<th class="text-right">Requests</th>
+									<th class="text-right">Errors</th>
+									<th class="text-right">Avg</th>
+									<th class="text-right">p50</th>
+									<th class="text-right">p95</th>
+									<th class="text-right">Max</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each metrics.routes as route (route.route)}
 									<tr>
-										<th>Route</th>
-										<th class="text-right">Requests</th>
-										<th class="text-right">Errors</th>
-										<th class="text-right">Avg</th>
-										<th class="text-right">p50</th>
-										<th class="text-right">p95</th>
-										<th class="text-right">Max</th>
+										<td class="font-mono text-xs">{route.route}</td>
+										<td class="text-right tabular-nums">{route.count}</td>
+										<td class="text-right tabular-nums" class:text-error={route.errors > 0}>
+											{route.errors}
+										</td>
+										<td class="text-right tabular-nums">{formatMs(route.avgMs)}</td>
+										<td class="text-right tabular-nums">{formatMs(route.p50Ms)}</td>
+										<td class="text-right tabular-nums">{formatMs(route.p95Ms)}</td>
+										<td class="text-right tabular-nums">{formatMs(route.maxMs)}</td>
 									</tr>
-								</thead>
-								<tbody>
-									{#each metrics.routes as route (route.route)}
-										<tr>
-											<td class="font-mono text-xs">{route.route}</td>
-											<td class="text-right">{route.count}</td>
-											<td class="text-right" class:text-error={route.errors > 0}>{route.errors}</td>
-											<td class="text-right">{formatMs(route.avgMs)}</td>
-											<td class="text-right">{formatMs(route.p50Ms)}</td>
-											<td class="text-right">{formatMs(route.p95Ms)}</td>
-											<td class="text-right">{formatMs(route.maxMs)}</td>
-										</tr>
-									{/each}
-								</tbody>
-							</table>
-						</div>
-					{/if}
-				</div>
-			</div>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{/if}
+			</section>
 
-			<!-- Recent errors -->
-			<div class="card bg-base-100 border-base-300 border">
-				<div class="card-body p-4">
-					<h2 class="card-title text-base md:text-lg">Recent errors</h2>
-					{#if metrics.recentErrors.length === 0}
-						<p class="text-sm opacity-70">No errors recorded on this instance.</p>
-					{:else}
-						<ul class="divide-base-300 divide-y">
-							{#each metrics.recentErrors as entry (entry.at + entry.route)}
-								<li class="flex flex-wrap items-center gap-2 py-2 text-sm">
-									<span class="badge badge-error badge-sm">{entry.status}</span>
-									<span class="font-mono text-xs">{entry.method} {entry.route}</span>
-									<span class="ml-auto text-xs opacity-60">
-										{formatMs(entry.ms)} · {formatTime(entry.at)}
-									</span>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</div>
-			</div>
+			<section class="surface surface-body" aria-labelledby="errors-title">
+				<h2 id="errors-title" class="section-title">Recent errors</h2>
+				{#if metrics.recentErrors.length === 0}
+					<p class="text-base-content/70 mt-3 text-sm">No errors recorded on this instance.</p>
+				{:else}
+					<ul class="divide-base-300 mt-3 divide-y">
+						{#each metrics.recentErrors as entry, index (`${entry.at}-${entry.route}-${index}`)}
+							<li class="flex flex-wrap items-center gap-2 py-2.5 text-sm">
+								<span class="badge badge-error badge-soft badge-sm tabular-nums">
+									{entry.status}
+								</span>
+								<span class="font-mono text-xs">{entry.method} {entry.route}</span>
+								<span class="text-base-content/60 ml-auto text-xs tabular-nums">
+									{formatMs(entry.ms)} · {formatTime(entry.at)}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
 		</div>
 
-		<div class="space-y-6">
-			<!-- Database -->
-			<div class="card bg-base-100 border-base-300 border">
-				<div class="card-body p-4">
-					<h2 class="card-title text-base md:text-lg">Database</h2>
-					<dl class="grid grid-cols-2 gap-3 text-sm">
-						<div class="bg-base-200 rounded-box p-3">
-							<dt class="opacity-60">Users</dt>
-							<dd class="text-xl font-bold">{totals.users}</dd>
-						</div>
-						<div class="bg-base-200 rounded-box p-3">
-							<dt class="opacity-60">Sessions</dt>
-							<dd class="text-xl font-bold">{totals.sessions}</dd>
-						</div>
-						<div class="bg-base-200 rounded-box p-3">
-							<dt class="opacity-60">Trips</dt>
-							<dd class="text-xl font-bold">{totals.trips}</dd>
-						</div>
-						<div class="bg-base-200 rounded-box p-3">
-							<dt class="opacity-60">Public trips</dt>
-							<dd class="text-xl font-bold">{totals.publicTrips}</dd>
-						</div>
-						<div class="bg-base-200 rounded-box col-span-2 p-3">
-							<dt class="opacity-60">Pauses</dt>
-							<dd class="text-xl font-bold">{totals.pauses}</dd>
-						</div>
-					</dl>
-				</div>
-			</div>
+		<aside class="min-w-0 space-y-4 xl:space-y-6" aria-label="Database and recent trips">
+			<section class="surface surface-body" aria-labelledby="database-title">
+				<h2 id="database-title" class="section-title">
+					<IconDatabase class="text-primary size-5" aria-hidden="true" />
+					Database
+				</h2>
+				<dl class="mt-3 grid grid-cols-2 gap-2.5 text-sm">
+					<div class="stat-tile">
+						<dt class="text-base-content/65 text-xs">Users</dt>
+						<dd class="mt-1 text-xl font-semibold tabular-nums">{totals.users}</dd>
+					</div>
+					<div class="stat-tile">
+						<dt class="text-base-content/65 text-xs">Sessions</dt>
+						<dd class="mt-1 text-xl font-semibold tabular-nums">{totals.sessions}</dd>
+					</div>
+					<div class="stat-tile">
+						<dt class="text-base-content/65 text-xs">Trips</dt>
+						<dd class="mt-1 text-xl font-semibold tabular-nums">{totals.trips}</dd>
+					</div>
+					<div class="stat-tile">
+						<dt class="text-base-content/65 text-xs">Public trips</dt>
+						<dd class="mt-1 text-xl font-semibold tabular-nums">{totals.publicTrips}</dd>
+					</div>
+					<div class="stat-tile col-span-2">
+						<dt class="text-base-content/65 text-xs">Pauses</dt>
+						<dd class="mt-1 text-xl font-semibold tabular-nums">{totals.pauses}</dd>
+					</div>
+				</dl>
+			</section>
 
-			<!-- Trips per day -->
-			<div class="card bg-base-100 border-base-300 border">
-				<div class="card-body p-4">
-					<h2 class="card-title text-base md:text-lg">Trips saved · last 7 days</h2>
-					{#if data.tripsPerDay.length === 0}
-						<p class="text-sm opacity-70">No trips saved this week.</p>
-					{:else}
-						<ul class="space-y-2">
-							{#each data.tripsPerDay as entry (entry.day)}
-								<li class="flex items-center gap-3 text-sm">
-									<span class="w-20 shrink-0 font-mono text-xs opacity-70">
-										{entry.day.slice(5)}
-									</span>
-									<div class="bg-base-200 h-3 flex-1 overflow-hidden rounded-full">
-										<div
-											class="bg-primary h-full rounded-full"
-											style="width: {(Number(entry.value) / maxTripsPerDay) * 100}%"
-										></div>
-									</div>
-									<span class="w-6 text-right font-semibold">{Number(entry.value)}</span>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</div>
-			</div>
+			<section class="surface surface-body" aria-labelledby="saved-title">
+				<h2 id="saved-title" class="section-title">Trips saved · last 7 days</h2>
+				{#if data.tripsPerDay.length === 0}
+					<p class="text-base-content/70 mt-3 text-sm">No trips saved this week.</p>
+				{:else}
+					<ul class="mt-3 space-y-2.5">
+						{#each data.tripsPerDay as entry (entry.day)}
+							<li class="flex items-center gap-3 text-sm">
+								<time class="w-12 shrink-0 font-mono text-xs opacity-70" datetime={entry.day}>
+									{entry.day.slice(5)}
+								</time>
+								<div
+									class="bg-base-200 h-2.5 flex-1 overflow-hidden rounded-full"
+									aria-hidden="true"
+								>
+									<div
+										class="bg-primary h-full rounded-full"
+										style="width: {(Number(entry.value) / maxTripsPerDay) * 100}%"
+									></div>
+								</div>
+								<span class="w-6 text-right font-semibold tabular-nums">
+									{Number(entry.value)}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
 
-			<!-- Recent trips -->
-			<div class="card bg-base-100 border-base-300 border">
-				<div class="card-body p-4">
-					<h2 class="card-title text-base md:text-lg">Latest trips</h2>
-					{#if data.recentTrips.length === 0}
-						<p class="text-sm opacity-70">No trips yet.</p>
-					{:else}
-						<ul class="divide-base-300 divide-y text-sm">
-							{#each data.recentTrips as trip (trip.id)}
-								<li class="flex items-center gap-2 py-2">
+			<section class="surface surface-body" aria-labelledby="latest-title">
+				<h2 id="latest-title" class="section-title">Latest trips</h2>
+				{#if data.recentTrips.length === 0}
+					<p class="text-base-content/70 mt-3 text-sm">No trips yet.</p>
+				{:else}
+					<ul class="divide-base-300 mt-3 divide-y text-sm">
+						{#each data.recentTrips as trip (trip.id)}
+							<li class="flex items-center gap-2 py-2.5">
+								{#if trip.isPublic}
 									<a
 										class="link link-hover truncate"
 										href={resolve('/(authorized)/trips/[id]', { id: trip.id })}
 									>
 										{trip.name}
 									</a>
-									{#if trip.isPublic}
-										<span class="badge badge-ghost badge-xs">public</span>
-									{/if}
-									<span class="ml-auto shrink-0 text-xs opacity-60">
-										{new Date(trip.createdAt).toLocaleDateString('en-GB')}
-									</span>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</div>
-			</div>
-		</div>
+									<span class="badge badge-success badge-soft badge-xs">Public</span>
+								{:else}
+									<span class="truncate">{trip.name}</span>
+									<span class="badge badge-ghost badge-xs">Private</span>
+								{/if}
+								<span class="text-base-content/60 ml-auto shrink-0 text-xs">
+									{new Date(trip.createdAt).toLocaleDateString('en-GB')}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
+		</aside>
 	</div>
 </div>

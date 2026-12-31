@@ -1,7 +1,8 @@
-<!-- src/lib/components/SavedTripsList.svelte -->
 <script lang="ts">
 	import IconChevronDown from '~icons/fluent/chevron-down-20-regular';
 	import IconChevronUp from '~icons/fluent/chevron-up-20-regular';
+	import IconCalendar from '~icons/fluent/calendar-20-regular';
+	import IconSearch from '~icons/fluent/search-20-regular';
 	import { formatDate } from '#lib/domain/trip';
 
 	interface Trip {
@@ -42,67 +43,89 @@
 </script>
 
 {#if trips.length > 0}
-	<div class="card bg-base-100 border-base-300 border">
-		<div class="card-body p-4">
-			{#if onToggle}
+	<div class="surface surface-body">
+		{#if onToggle}
+			<h2 class="section-title">
 				<button
+					type="button"
 					onclick={onToggle}
-					class="flex w-full items-center justify-between text-left"
+					class="flex w-full items-center justify-between gap-2 text-left"
 					aria-expanded={open}
 					aria-controls="saved-trips-panel"
 				>
-					<span class="card-title text-base md:text-lg">Your Trips ({trips.length})</span>
+					<span class="flex items-center gap-3">
+						<span class="icon-chip bg-primary/10 text-primary">
+							<IconCalendar class="size-5" aria-hidden="true" />
+						</span>
+						<span>
+							Your trips <span class="text-base-content/60 font-normal">({trips.length})</span>
+						</span>
+					</span>
 					{#if open}
-						<IconChevronUp class="text-xl" />
+						<IconChevronUp class="text-base-content/60 size-5" aria-hidden="true" />
 					{:else}
-						<IconChevronDown class="text-xl" />
+						<IconChevronDown class="text-base-content/60 size-5" aria-hidden="true" />
 					{/if}
 				</button>
-			{:else}
-				<h2 class="card-title text-base md:text-lg">Your Trips ({trips.length})</h2>
-			{/if}
+			</h2>
+		{:else}
+			<div class="flex items-center gap-3">
+				<span class="icon-chip bg-primary/10 text-primary">
+					<IconCalendar class="size-5" aria-hidden="true" />
+				</span>
+				<h2 class="section-title">
+					Your trips <span class="text-base-content/60 font-normal">({trips.length})</span>
+				</h2>
+			</div>
+		{/if}
 
-			{#if open}
-				<div id="saved-trips-panel" class="mt-2 space-y-2">
-					{#if trips.length > 1}
-						<div class="flex flex-wrap items-center gap-2 pb-1">
-							<div class="input input-sm flex-1">
-								<label class="sr-only" for="trip-search">Search trips</label>
-								<input
-									id="trip-search"
-									type="search"
-									placeholder="Search trips"
-									bind:value={query}
-								/>
-							</div>
-							<select class="select select-sm w-auto" bind:value={sort} aria-label="Sort trips">
-								<option value="newest">Newest first</option>
-								<option value="oldest">Oldest first</option>
-								<option value="name">Name</option>
-							</select>
-						</div>
-					{/if}
+		{#if open}
+			<div id="saved-trips-panel" class="mt-4 space-y-3">
+				{#if trips.length > 1}
+					<div class="flex flex-wrap items-center gap-2">
+						<label class="input input-sm flex-1 gap-2">
+							<IconSearch class="text-base-content/60 size-4 shrink-0" aria-hidden="true" />
+							<span class="sr-only">Search trips</span>
+							<input id="trip-search" type="search" placeholder="Search trips" bind:value={query} />
+						</label>
+						<select class="select select-sm w-auto" bind:value={sort} aria-label="Sort trips">
+							<option value="newest">Newest first</option>
+							<option value="oldest">Oldest first</option>
+							<option value="name">Name</option>
+						</select>
+					</div>
+				{/if}
 
-					{#each visibleTrips as trip (trip.id)}
-						<button
-							onclick={() => onTripClick(trip.id)}
-							class="btn btn-sm btn-ghost h-auto w-full justify-start py-2 text-left"
-						>
-							<span class="truncate">{trip.name}</span>
-							<span class="ml-auto shrink-0 text-xs font-normal opacity-60">
-								{formatDate(new Date(trip.startTime))}
-							</span>
-							{#if trip.isPublic === 1}
-								<span class="badge badge-success badge-xs">Public</span>
-							{/if}
-						</button>
-					{:else}
-						<p class="py-3 text-center text-sm opacity-70">
+				<div class="space-y-1.5" role="status" aria-live="polite">
+					{#if visibleTrips.length === 0}
+						<p class="text-base-content/70 py-3 text-center text-sm">
 							No trips match “{query.trim()}”.
 						</p>
-					{/each}
+					{/if}
 				</div>
-			{/if}
-		</div>
+
+				<ul class="space-y-1.5">
+					{#each visibleTrips as trip (trip.id)}
+						<li>
+							<button
+								type="button"
+								onclick={() => onTripClick(trip.id)}
+								class="border-base-300 bg-base-200/40 hover:border-primary/40 hover:bg-base-200 flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors"
+							>
+								<span class="min-w-0 flex-1">
+									<span class="block truncate text-sm font-medium">{trip.name}</span>
+									<span class="text-base-content/60 mt-0.5 block text-xs">
+										{formatDate(new Date(trip.startTime))}
+									</span>
+								</span>
+								{#if trip.isPublic === 1}
+									<span class="badge badge-success badge-soft badge-xs">Public</span>
+								{/if}
+							</button>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		{/if}
 	</div>
 {/if}

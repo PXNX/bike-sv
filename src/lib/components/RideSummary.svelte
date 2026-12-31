@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatDuration, formatTime, type TripPlan } from '#lib/domain/trip';
 	import type { SunTimes } from '#lib/domain/weather';
+	import IconClock from '~icons/fluent/clock-20-regular';
 
 	interface Props {
 		plan: TripPlan;
@@ -14,47 +15,57 @@
 	const beforeSunrise = $derived(sunTimes ? plan.arrival < sunTimes.sunrise : false);
 </script>
 
-<div class="card bg-base-100 border-base-300 border">
-	<div class="card-body p-4">
-		<div class="flex flex-wrap items-center gap-2">
-			<h2 class="card-title text-base md:text-lg">Ride Plan</h2>
-			{#if gradeAdjusted}
-				<span class="badge badge-ghost badge-sm" title="The pace follows the route gradient">
-					Grade adjusted
-				</span>
-			{/if}
-		</div>
-
-		<div class="stats stats-vertical sm:stats-horizontal text-sm shadow-sm">
-			<div class="stat p-3">
-				<div class="stat-title text-xs">Estimated arrival</div>
-				<div class="stat-value text-lg">{formatTime(plan.arrival)}</div>
-			</div>
-			<div class="stat p-3">
-				<div class="stat-title text-xs">Moving</div>
-				<div class="stat-value text-lg">{formatDuration(plan.movingMinutes)}</div>
-			</div>
-			<div class="stat p-3">
-				<div class="stat-title text-xs">Paused</div>
-				<div class="stat-value text-lg">{formatDuration(plan.pausedMinutes)}</div>
-			</div>
-		</div>
-
+<div class="surface surface-body">
+	<div class="flex flex-wrap items-center gap-2">
+		<span class="icon-chip bg-primary/10 text-primary">
+			<IconClock class="size-5" aria-hidden="true" />
+		</span>
+		<h2 class="section-title">Ride Plan</h2>
 		{#if gradeAdjusted}
-			<p class="text-xs opacity-70">
-				Arrival and route ETAs follow the climbs and descents of the route.
-			</p>
-		{/if}
-
-		{#if afterSunset}
-			<div class="alert alert-warning mt-3 text-sm">
-				You will arrive after sunset{sunTimes ? ` (${formatTime(sunTimes.sunset)})` : ''}. Pack
-				lights and reflective gear.
-			</div>
-		{:else if beforeSunrise}
-			<div class="alert alert-warning mt-3 text-sm">
-				You will arrive before sunrise. Pack lights.
-			</div>
+			<span
+				class="badge badge-accent badge-soft badge-sm ml-auto"
+				title="The pace follows the route gradient"
+			>
+				Grade adjusted
+			</span>
 		{/if}
 	</div>
+
+	<dl class="mt-4 grid grid-cols-3 gap-2">
+		<div class="stat-tile">
+			<dt class="text-base-content/60 text-[0.65rem] font-medium tracking-wide uppercase">
+				Arrival
+			</dt>
+			<dd class="mt-1 text-lg font-semibold tabular-nums">{formatTime(plan.arrival)}</dd>
+		</div>
+		<div class="stat-tile">
+			<dt class="text-base-content/60 text-[0.65rem] font-medium tracking-wide uppercase">
+				Moving
+			</dt>
+			<dd class="mt-1 text-lg font-semibold tabular-nums">{formatDuration(plan.movingMinutes)}</dd>
+		</div>
+		<div class="stat-tile">
+			<dt class="text-base-content/60 text-[0.65rem] font-medium tracking-wide uppercase">
+				Paused
+			</dt>
+			<dd class="mt-1 text-lg font-semibold tabular-nums">{formatDuration(plan.pausedMinutes)}</dd>
+		</div>
+	</dl>
+
+	{#if gradeAdjusted}
+		<p class="text-base-content/65 mt-3 text-xs">
+			Arrival and route ETAs follow the climbs and descents of the route.
+		</p>
+	{/if}
+
+	{#if afterSunset}
+		<div class="alert alert-warning alert-soft mt-4 text-sm" role="status">
+			You will arrive after sunset{sunTimes ? ` (${formatTime(sunTimes.sunset)})` : ''}. Pack lights
+			and reflective gear.
+		</div>
+	{:else if beforeSunrise}
+		<div class="alert alert-warning alert-soft mt-4 text-sm" role="status">
+			You will arrive before sunrise. Pack lights.
+		</div>
+	{/if}
 </div>

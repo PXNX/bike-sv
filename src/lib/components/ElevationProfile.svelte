@@ -1,4 +1,5 @@
 <script lang="ts">
+	import IconMap from '~icons/fluent/map-20-regular';
 	import type { ElevationSummary, TrackPoint } from '#lib/domain/gpx';
 
 	interface Props {
@@ -86,36 +87,49 @@
 	});
 </script>
 
-<div class="card bg-base-100 border-base-300 border">
-	<div class="card-body p-4">
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<h2 class="card-title text-base md:text-lg">Elevation</h2>
-			{#if elevation.hasElevation}
-				<div class="text-xs opacity-70">
-					{Math.round(elevation.gain)} m up · {Math.round(elevation.loss)} m down
-				</div>
-			{/if}
-		</div>
-
-		{#if profile}
-			<svg
-				viewBox="0 0 {WIDTH} {HEIGHT}"
-				class="text-primary mt-2 h-28 w-full"
-				preserveAspectRatio="none"
-				role="img"
-				aria-label={`Elevation profile, ${Math.round(elevation.min)} to ${Math.round(elevation.max)} metres over ${totalKm.toFixed(1)} kilometres`}
-			>
-				<path d={areaPath} fill="currentColor" opacity="0.2" />
-				<path d={linePath} fill="none" stroke="currentColor" stroke-width="2" />
-			</svg>
-
-			<div class="mt-1 flex justify-between text-xs opacity-60">
-				<span>0 km</span>
-				<span>{Math.round(elevation.min)}–{Math.round(elevation.max)} m</span>
-				<span>{totalKm.toFixed(1)} km</span>
+<div class="surface surface-body">
+	<div class="flex flex-wrap items-center gap-2">
+		<span class="icon-chip bg-primary/10 text-primary">
+			<IconMap class="size-5" aria-hidden="true" />
+		</span>
+		<h2 class="section-title">Elevation</h2>
+		{#if elevation.hasElevation}
+			<div class="text-base-content/65 ml-auto text-xs tabular-nums">
+				{Math.round(elevation.gain)} m up · {Math.round(elevation.loss)} m down
 			</div>
-		{:else}
-			<p class="text-sm opacity-70">No elevation data in this GPX file.</p>
 		{/if}
 	</div>
+
+	{#if profile}
+		<svg
+			viewBox="0 0 {WIDTH} {HEIGHT}"
+			class="text-primary mt-3 h-28 w-full"
+			preserveAspectRatio="none"
+			role="img"
+			aria-label={`Elevation profile, ${Math.round(elevation.min)} to ${Math.round(elevation.max)} metres over ${totalKm.toFixed(1)} kilometres`}
+		>
+			<defs>
+				<linearGradient id="elevation-fill" x1="0" x2="0" y1="0" y2="1">
+					<stop offset="0%" stop-color="currentColor" stop-opacity="0.35" />
+					<stop offset="100%" stop-color="currentColor" stop-opacity="0.02" />
+				</linearGradient>
+			</defs>
+			<path d={areaPath} fill="url(#elevation-fill)" />
+			<path
+				d={linePath}
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				vector-effect="non-scaling-stroke"
+			/>
+		</svg>
+
+		<div class="text-base-content/60 mt-2 flex justify-between text-xs tabular-nums">
+			<span>0 km</span>
+			<span>{Math.round(elevation.min)}–{Math.round(elevation.max)} m</span>
+			<span>{totalKm.toFixed(1)} km</span>
+		</div>
+	{:else}
+		<p class="text-base-content/70 mt-3 text-sm">No elevation data in this GPX file.</p>
+	{/if}
 </div>

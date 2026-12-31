@@ -1,12 +1,11 @@
-<!-- src/lib/components/TripTimeline.svelte -->
 <script lang="ts">
 	import IconChevronDown from '~icons/fluent/chevron-down-20-regular';
 	import IconChevronUp from '~icons/fluent/chevron-up-20-regular';
-	import FluentEmojiCheckMarkButton from '~icons/fluent-emoji/check-mark-button';
-	import FluentEmojiCoffee from '~icons/fluent-emoji/hot-beverage';
-	import FluentEmojiFlag from '~icons/fluent-emoji/chequered-flag';
-	import IconNavigation from '~icons/fluent/navigation-20-filled';
-	import { formatTime } from '#lib/domain/trip';
+	import IconStart from '~icons/fluent/checkmark-circle-20-regular';
+	import IconPause from '~icons/fluent/food-20-regular';
+	import IconFinish from '~icons/fluent/flag-20-regular';
+	import IconNavigation from '~icons/fluent/navigation-20-regular';
+	import { formatDuration, formatTime } from '#lib/domain/trip';
 	import type { TripSegment, Pause } from '#lib/domain/trip';
 
 	interface Props {
@@ -27,113 +26,116 @@
 	const sortedPauses = $derived(pauses.toSorted((a, b) => a.distanceKm - b.distanceKm));
 </script>
 
-<div class="card bg-base-100 border-base-300 border">
-	<div class="card-body p-4">
-		{#if onToggle}
+<div class="surface surface-body">
+	{#if onToggle}
+		<h2 class="section-title">
 			<button
+				type="button"
 				onclick={onToggle}
-				class="flex w-full items-center justify-between text-left"
+				class="flex w-full items-center justify-between gap-2 text-left"
 				aria-expanded={open}
 				aria-controls="trip-timeline-panel"
 			>
-				<span class="card-title flex items-center gap-2 text-base md:text-lg">
-					<IconNavigation class="text-blue-500" />
-					Trip Timeline
+				<span class="flex items-center gap-3">
+					<span class="icon-chip bg-primary/10 text-primary">
+						<IconNavigation class="size-5" aria-hidden="true" />
+					</span>
+					<span>Trip Timeline</span>
 				</span>
 				{#if open}
-					<IconChevronUp class="text-xl" />
+					<IconChevronUp class="text-base-content/60 size-5" aria-hidden="true" />
 				{:else}
-					<IconChevronDown class="text-xl" />
+					<IconChevronDown class="text-base-content/60 size-5" aria-hidden="true" />
 				{/if}
 			</button>
-		{:else}
-			<h2 class="card-title flex items-center gap-2 text-base md:text-lg">
-				<IconNavigation class="text-blue-500" />
-				Trip Timeline
-			</h2>
-		{/if}
+		</h2>
+	{:else}
+		<div class="flex items-center gap-3">
+			<span class="icon-chip bg-primary/10 text-primary">
+				<IconNavigation class="size-5" aria-hidden="true" />
+			</span>
+			<h2 class="section-title">Trip Timeline</h2>
+		</div>
+	{/if}
 
-		{#if open}
-			<div id="trip-timeline-panel" class="mt-3">
-				<!-- Timeline layout -->
-				<div class="relative space-y-4 pl-8">
-					<!-- Vertical line -->
-					<div
-						class="absolute top-2 bottom-2 left-[11px] w-0.5 bg-gradient-to-b from-green-500 via-blue-500 to-red-500"
-					></div>
-
-					<!-- Start -->
-					<div class="relative">
-						<div
-							class="absolute -left-8 flex h-6 w-6 items-center justify-center rounded-full bg-green-500 text-white shadow-lg"
-						>
-							<FluentEmojiCheckMarkButton class="text-lg" />
-						</div>
-						<div class="rounded-lg border border-green-500/30 bg-green-500/10 p-3">
-							<div class="flex items-center justify-between">
-								<div>
-									<div class="text-sm font-semibold">Start</div>
-									<div class="text-xs opacity-70">0.0 km</div>
-								</div>
-								<div class="text-right">
-									<div class="font-mono text-sm font-bold">{formatTime(tripStart)}</div>
-								</div>
+	{#if open}
+		<div id="trip-timeline-panel" class="relative mt-4 pl-8">
+			<div
+				class="from-start via-route to-finish absolute top-3 bottom-3 left-[11px] w-0.5 bg-gradient-to-b"
+				aria-hidden="true"
+			></div>
+			<ol class="space-y-2.5">
+				<li class="relative">
+					<span
+						class="bg-start text-base-200 ring-base-100 absolute -left-8 flex size-6 items-center justify-center rounded-full ring-4"
+					>
+						<IconStart class="size-4" aria-hidden="true" />
+					</span>
+					<div class="border-start/30 bg-start/10 rounded-xl border p-3">
+						<div class="flex items-center justify-between gap-2">
+							<div>
+								<div class="text-sm font-semibold">Start</div>
+								<div class="text-base-content/65 text-xs tabular-nums">0.0 km</div>
 							</div>
+							<div class="font-mono text-sm font-bold tabular-nums">{formatTime(tripStart)}</div>
 						</div>
 					</div>
+				</li>
 
-					<!-- Segments with pauses -->
-					{#each segments as segment, i (i)}
-						<div class="relative">
-							{#if i < sortedPauses.length}
-								<!-- Pause -->
-								<div
-									class="absolute -left-8 flex h-6 w-6 items-center justify-center rounded-full bg-amber-500 text-white shadow-lg"
-								>
-									<FluentEmojiCoffee class="text-lg" />
-								</div>
-								<div class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
-									<div class="flex items-center justify-between">
-										<div>
-											<div class="text-sm font-semibold">Pause {i + 1}</div>
-											<div class="text-xs opacity-70">{segment.distanceKm.toFixed(1)} km</div>
+				{#each segments as segment, i (i)}
+					<li class="relative">
+						{#if i < sortedPauses.length}
+							<span
+								class="bg-pause text-base-200 ring-base-100 absolute -left-8 flex size-6 items-center justify-center rounded-full ring-4"
+							>
+								<IconPause class="size-4" aria-hidden="true" />
+							</span>
+							<div class="border-pause/30 bg-pause/10 rounded-xl border p-3">
+								<div class="flex items-center justify-between gap-2">
+									<div>
+										<div class="text-sm font-semibold">Pause {i + 1}</div>
+										<div class="text-base-content/65 text-xs tabular-nums">
+											{segment.distanceKm.toFixed(1)} km
 										</div>
-										<div class="text-right">
-											<div class="font-mono text-sm font-bold">{formatTime(segment.endTime)}</div>
-											<div class="badge badge-sm badge-warning mt-1">
-												{sortedPauses[i].durationMinutes}m break
-											</div>
+									</div>
+									<div class="text-right">
+										<div class="font-mono text-sm font-bold tabular-nums">
+											{formatTime(segment.endTime)}
+										</div>
+										<div class="badge badge-warning badge-soft badge-sm mt-1">
+											{sortedPauses[i].durationMinutes}m break
 										</div>
 									</div>
 								</div>
-							{:else}
-								{@const duration = segment.endTime.getTime() - tripStart.getTime()}
-								{@const hours = Math.floor(duration / 3600000)}
-								{@const minutes = Math.floor((duration % 3600000) / 60000)}
-								<!-- End -->
-								<div
-									class="absolute -left-8 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-white shadow-lg"
-								>
-									<FluentEmojiFlag class="text-lg" />
-								</div>
-								<div class="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
-									<div class="flex items-center justify-between">
-										<div>
-											<div class="text-sm font-semibold">Finish</div>
-											<div class="text-xs opacity-70">{segment.distanceKm.toFixed(1)} km</div>
+							</div>
+						{:else}
+							<span
+								class="bg-finish text-base-200 ring-base-100 absolute -left-8 flex size-6 items-center justify-center rounded-full ring-4"
+							>
+								<IconFinish class="size-4" aria-hidden="true" />
+							</span>
+							<div class="border-finish/30 bg-finish/10 rounded-xl border p-3">
+								<div class="flex items-center justify-between gap-2">
+									<div>
+										<div class="text-sm font-semibold">Finish</div>
+										<div class="text-base-content/65 text-xs tabular-nums">
+											{segment.distanceKm.toFixed(1)} km
 										</div>
-										<div class="text-right">
-											<div class="font-mono text-sm font-bold">{formatTime(segment.endTime)}</div>
-
-											<div class="badge badge-sm mt-1">{hours}h {minutes}m total</div>
+									</div>
+									<div class="text-right">
+										<div class="font-mono text-sm font-bold tabular-nums">
+											{formatTime(segment.endTime)}
+										</div>
+										<div class="badge badge-ghost badge-sm mt-1 tabular-nums">
+											{formatDuration((segment.endTime.getTime() - tripStart.getTime()) / 60000)} total
 										</div>
 									</div>
 								</div>
-							{/if}
-						</div>
-					{/each}
-				</div>
-			</div>
-		{/if}
-	</div>
+							</div>
+						{/if}
+					</li>
+				{/each}
+			</ol>
+		</div>
+	{/if}
 </div>

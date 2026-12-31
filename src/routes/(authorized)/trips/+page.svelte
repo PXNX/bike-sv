@@ -23,6 +23,9 @@
 
 	import TripUploadForm from '#lib/components/TripUploadForm.svelte';
 	import TripMap from '#lib/components/TripMap.svelte';
+	import TripOverview from '#lib/components/TripOverview.svelte';
+	import IconMap from '~icons/fluent/map-20-regular';
+	import IconUpload from '~icons/fluent/arrow-upload-20-regular';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import RideSummary from '#lib/components/RideSummary.svelte';
 	import RideAlerts from '#lib/components/RideAlerts.svelte';
@@ -60,8 +63,8 @@
 	let saving = $state(false);
 	let errorMessage = $state('');
 	let showPauses = $state(true);
-	let showTrips = $state(true);
-	let showClothing = $state(true);
+	let showTrips = $state(false);
+	let showClothing = $state(false);
 	let showTimeline = $state(false);
 	let showWeather = $state(false);
 
@@ -303,82 +306,118 @@
 	<title>Plan a trip | Bike Trip Weather Analyzer</title>
 </svelte:head>
 
-<div class="mx-auto w-full max-w-7xl px-4 py-6 md:px-6">
-	<div class="mb-6 md:mb-8">
-		<h1 class="text-2xl font-bold md:text-3xl">Plan a Trip</h1>
-		<p class="mt-1 text-sm opacity-70">
+<div class="page-container space-y-5 py-6 md:py-8" aria-busy={loading || saving}>
+	<header>
+		<p class="eyebrow">Planner</p>
+		<h1 class="mt-1 text-2xl font-bold tracking-tight md:text-3xl">Plan a Trip</h1>
+		<p class="text-base-content/70 mt-1.5 max-w-2xl text-sm">
 			Upload a GPX route, set your start time and check the weather along the way.
 		</p>
+	</header>
+
+	<!-- Announce the finished analysis only; a loading text would re-announce on every edit. -->
+	<div class="sr-only" role="status" aria-live="polite">
+		{#if analysis}
+			{formatAnalysisAnnouncement(analysis)}
+		{/if}
 	</div>
 
-	{#if !gpxData}
-		<div class="mx-auto w-full max-w-3xl space-y-4">
-			<TripUploadForm
-				{gpxData}
-				bind:tripName
-				bind:startDate
-				bind:startTime
-				bind:averageSpeed
-				bind:isPublic
-				{saving}
-				onSave={saveTrip}
-				onFileUpload={handleFileUpload}
-			/>
-
-			<SavedTripsList
-				trips={data.trips}
-				expanded={showTrips}
-				onToggle={() => (showTrips = !showTrips)}
-				onTripClick={(id) => goto(resolve('/(authorized)/trips/[id]', { id }))}
-			/>
-
-			{#if data.trips.length === 0}
-				<EmptyState />
+	{#if errorMessage}
+		<div class="alert alert-error alert-soft text-sm" role="alert">
+			<span class="min-w-0 flex-1">{errorMessage}</span>
+			{#if gpxData}
+				<button type="button" class="btn btn-sm btn-ghost" onclick={runAnalysis}>Retry</button>
 			{/if}
+		</div>
+	{/if}
+
+	{#if !gpxData}
+		<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+			<div class="space-y-4">
+				<TripUploadForm
+					{gpxData}
+					bind:tripName
+					bind:startDate
+					bind:startTime
+					bind:averageSpeed
+					bind:isPublic
+					{saving}
+					onSave={saveTrip}
+					onFileUpload={handleFileUpload}
+				/>
+
+				<section class="surface surface-body" aria-labelledby="quick-tips-title">
+					<p class="eyebrow">Quick tips</p>
+					<h2 id="quick-tips-title" class="section-title mt-1">Before you upload</h2>
+					<ul class="text-base-content/70 mt-3 grid gap-3 text-sm sm:grid-cols-3">
+						<li class="flex items-start gap-2.5">
+							<span class="icon-chip bg-primary/10 text-primary size-7 rounded-lg">
+								<IconUpload class="size-4" aria-hidden="true" />
+							</span>
+							<span>Use a GPX route from any GPS app or route planner.</span>
+						</li>
+						<li class="flex items-start gap-2.5">
+							<span class="icon-chip bg-primary/10 text-primary size-7 rounded-lg">
+								<IconMap class="size-4" aria-hidden="true" />
+							</span>
+							<span>Tap the map after upload to add rest stops.</span>
+						</li>
+						<li class="flex items-start gap-2.5">
+							<span class="icon-chip bg-primary/10 text-primary size-7 rounded-lg">
+								<IconMap class="size-4" aria-hidden="true" />
+							</span>
+							<span>Save your plan to revisit it or share a link.</span>
+						</li>
+					</ul>
+				</section>
+			</div>
+
+			<aside class="space-y-4">
+				{#if data.trips.length > 0}
+					<SavedTripsList
+						trips={data.trips}
+						expanded={showTrips}
+						onToggle={() => (showTrips = !showTrips)}
+						onTripClick={(id) => goto(resolve('/(authorized)/trips/[id]', { id }))}
+					/>
+				{:else}
+					<EmptyState />
+				{/if}
+			</aside>
 		</div>
 	{:else}
-		<TripUploadForm
-			{gpxData}
-			bind:tripName
-			bind:startDate
-			bind:startTime
-			bind:averageSpeed
-			bind:isPublic
-			{saving}
-			onSave={saveTrip}
-			onFileUpload={handleFileUpload}
-			onReset={resetTrip}
-		/>
-
-		{#if loading}
-			<progress class="progress progress-primary mt-4 w-full" aria-label="Analyzing route"
-			></progress>
+		{#if analysis}
+			<TripOverview
+				distanceKm={gpxData.totalDistanceKm}
+				ascentM={gpxData.elevation.gain}
+				hasElevation={gpxData.elevation.hasElevation}
+				arrival={analysis.plan.arrival}
+				alertsCount={analysis.alerts.length}
+				gradeAdjusted={analysis.gradeAdjusted}
+			/>
 		{/if}
 
-		<!-- Announce the finished analysis only; a loading text would re-announce on every edit. -->
-		<div class="sr-only" role="status" aria-live="polite">
-			{#if analysis}
-				{formatAnalysisAnnouncement(analysis)}
-			{/if}
-		</div>
-
-		{#if errorMessage}
-			<div class="alert alert-error mt-4" role="alert">
-				<span class="text-sm">{errorMessage}</span>
-				<button class="btn btn-sm" onclick={runAnalysis}>Retry</button>
-			</div>
+		{#if loading}
+			<progress class="progress progress-primary w-full" aria-label="Analyzing route"></progress>
 		{/if}
 
 		<div
-			class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]"
+			class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]"
 		>
-			<!-- Route column -->
-			<div class="space-y-4">
-				<div class="card bg-base-100 border-base-300 border">
-					<div class="card-body p-4">
-						<h2 class="card-title mb-2 text-base md:text-lg">Route Map</h2>
-						<p class="mb-2 text-xs opacity-70">Tap map to add pauses</p>
-						<div class="h-[300px] md:h-[400px]">
+			<!-- Left column -->
+			<div class="contents lg:block lg:space-y-4">
+				<div class="order-2 lg:sticky lg:top-20 lg:order-none">
+					<section class="surface surface-body">
+						<div class="flex flex-wrap items-center gap-3">
+							<span class="icon-chip bg-primary/10 text-primary">
+								<IconMap class="size-5" aria-hidden="true" />
+							</span>
+							<h2 class="section-title">Route Map</h2>
+							<span class="text-base-content/60 ml-auto text-xs">Tap the map to add pauses</span>
+						</div>
+						<div
+							class="border-base-300 mt-4 h-[300px] overflow-hidden rounded-xl border md:h-[420px]"
+						>
 							<TripMap
 								points={gpxData.points}
 								cumulativeKm={gpxData.cumulativeKm}
@@ -387,97 +426,139 @@
 								onPauseAdd={addPause}
 							/>
 						</div>
-					</div>
+					</section>
 				</div>
 
-				<ElevationProfile
-					points={gpxData.points}
-					cumulativeKm={gpxData.cumulativeKm}
-					elevation={gpxData.elevation}
-				/>
+				<div class="order-5 lg:order-none">
+					<PauseList
+						{pauses}
+						expanded={showPauses}
+						onToggle={() => (showPauses = !showPauses)}
+						onRemove={removePause}
+						onUpdateDuration={updatePauseDuration}
+					/>
+				</div>
+
+				<div class="order-6 lg:order-none">
+					<ElevationProfile
+						points={gpxData.points}
+						cumulativeKm={gpxData.cumulativeKm}
+						elevation={gpxData.elevation}
+					/>
+				</div>
+
+				<div class="order-7 lg:order-none">
+					{#if analysis}
+						<RouteConditions conditions={analysis.conditions} wind={analysis.wind} />
+					{:else if loading}
+						<div class="surface surface-body" aria-hidden="true">
+							<div class="skeleton h-32 w-full"></div>
+						</div>
+					{/if}
+				</div>
+
+				<div class="order-12 lg:order-none">
+					{#if weather && weather.weather.length > 0}
+						<WeatherForecast
+							weatherData={weather.weather}
+							expanded={showWeather}
+							onToggle={() => (showWeather = !showWeather)}
+						/>
+					{:else if loading}
+						<div class="surface surface-body" aria-hidden="true">
+							<div class="skeleton h-28 w-full"></div>
+						</div>
+					{/if}
+				</div>
 			</div>
 
-			<!-- Analysis column -->
-			<div class="space-y-4">
+			<!-- Right rail -->
+			<div class="contents lg:block lg:space-y-4">
+				<div class="order-1 lg:order-none">
+					<TripUploadForm
+						{gpxData}
+						bind:tripName
+						bind:startDate
+						bind:startTime
+						bind:averageSpeed
+						bind:isPublic
+						{saving}
+						onSave={saveTrip}
+						onFileUpload={handleFileUpload}
+						onReset={resetTrip}
+					/>
+				</div>
+
 				{#if analysis}
-					<RideSummary
-						plan={analysis.plan}
-						sunTimes={weather?.sun ?? null}
-						gradeAdjusted={analysis.gradeAdjusted}
-					/>
-					<RideAlerts
-						alerts={analysis.alerts}
-						rainWindows={analysis.rainWindows}
-						hasForecast={analysis.windowWeather.length > 0}
-					/>
-					<DepartureComparison options={departures} onSelect={selectDeparture} />
+					<div class="order-3 lg:order-none">
+						<RideSummary
+							plan={analysis.plan}
+							sunTimes={weather?.sun ?? null}
+							gradeAdjusted={analysis.gradeAdjusted}
+						/>
+					</div>
+					<div class="order-4 lg:order-none">
+						<RideAlerts
+							alerts={analysis.alerts}
+							rainWindows={analysis.rainWindows}
+							hasForecast={analysis.windowWeather.length > 0}
+						/>
+					</div>
+					<div class="order-8 lg:order-none">
+						<DepartureComparison options={departures} onSelect={selectDeparture} />
+					</div>
+					{#if weather?.sun && tripEndTime && tripStartDateTime}
+						<div class="order-9 lg:order-none">
+							<SunChart
+								sunTimes={weather.sun}
+								tripStart={tripStartDateTime}
+								tripEnd={tripEndTime}
+							/>
+						</div>
+					{/if}
+					{#if clothingRecs.length > 0}
+						<div class="order-10 lg:order-none">
+							<ClothingRecommendations
+								recommendations={clothingRecs}
+								expanded={showClothing}
+								onToggle={() => (showClothing = !showClothing)}
+							/>
+						</div>
+					{/if}
+					{#if tripStartDateTime}
+						<div class="order-11 lg:order-none">
+							<TripTimeline
+								segments={analysis.plan.segments}
+								{pauses}
+								tripStart={tripStartDateTime}
+								expanded={showTimeline}
+								onToggle={() => (showTimeline = !showTimeline)}
+							/>
+						</div>
+					{/if}
 				{:else if loading}
-					<div class="skeleton h-32 w-full"></div>
-					<div class="skeleton h-28 w-full"></div>
+					<div class="surface order-3 space-y-3 p-4 lg:order-none" aria-hidden="true">
+						<div class="skeleton h-28 w-full"></div>
+						<div class="skeleton h-24 w-full"></div>
+						<div class="skeleton h-28 w-full"></div>
+					</div>
 				{:else}
-					<div class="card bg-base-100 border-base-300 border">
-						<div class="card-body p-4">
-							<p class="text-sm opacity-70">
-								Set a start date and time to see the ride plan and weather.
-							</p>
-						</div>
+					<div class="surface surface-body order-3 lg:order-none">
+						<p class="text-base-content/70 text-sm">
+							Set a start date and time to see the ride plan and weather.
+						</p>
 					</div>
 				{/if}
 
-				{#if analysis}
-					<RouteConditions conditions={analysis.conditions} wind={analysis.wind} />
-				{:else if loading}
-					<div class="skeleton h-28 w-full"></div>
-				{/if}
-
-				<PauseList
-					{pauses}
-					expanded={showPauses}
-					onToggle={() => (showPauses = !showPauses)}
-					onRemove={removePause}
-					onUpdateDuration={updatePauseDuration}
-				/>
-
-				{#if weather?.sun && tripEndTime && tripStartDateTime}
-					<SunChart sunTimes={weather.sun} tripStart={tripStartDateTime} tripEnd={tripEndTime} />
-				{:else if !loading}
-					<div class="card bg-base-100 border-base-300 border">
-						<div class="card-body p-4">
-							<p class="text-sm opacity-70">Sun chart will appear after analysis completes</p>
-						</div>
+				{#if data.trips.length > 0}
+					<div class="order-13 lg:order-none">
+						<SavedTripsList
+							trips={data.trips}
+							expanded={showTrips}
+							onToggle={() => (showTrips = !showTrips)}
+							onTripClick={(id) => goto(resolve('/(authorized)/trips/[id]', { id }))}
+						/>
 					</div>
-				{/if}
-
-				{#if clothingRecs.length > 0}
-					<ClothingRecommendations
-						recommendations={clothingRecs}
-						expanded={showClothing}
-						onToggle={() => (showClothing = !showClothing)}
-					/>
-				{:else if !loading}
-					<div class="card bg-base-100 border-base-300 border">
-						<div class="card-body p-4">
-							<p class="text-sm opacity-70">Clothing recommendations will appear after analysis</p>
-						</div>
-					</div>
-				{/if}
-
-				{#if analysis && tripStartDateTime}
-					<TripTimeline
-						segments={analysis.plan.segments}
-						{pauses}
-						tripStart={tripStartDateTime}
-						expanded={showTimeline}
-						onToggle={() => (showTimeline = !showTimeline)}
-					/>
-				{/if}
-
-				{#if weather && weather.weather.length > 0}
-					<WeatherForecast
-						weatherData={weather.weather}
-						expanded={showWeather}
-						onToggle={() => (showWeather = !showWeather)}
-					/>
 				{/if}
 			</div>
 		</div>

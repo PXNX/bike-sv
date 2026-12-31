@@ -1,12 +1,13 @@
 <script lang="ts">
 	import type { RainWindow, RideAlert } from '#lib/domain/alerts';
 	import { formatDate, formatTime } from '#lib/domain/trip';
+	import IconWarning from '~icons/fluent/warning-20-regular';
 	import IconWeatherThunderstorm from '~icons/fluent/weather-thunderstorm-20-filled';
 	import IconWeatherRain from '~icons/fluent/weather-rain-20-filled';
 	import IconWeatherSnow from '~icons/fluent/weather-snow-20-filled';
 	import IconWeatherSunny from '~icons/fluent/weather-sunny-20-filled';
-	import FluentEmojiDashingAway from '~icons/fluent-emoji/dashing-away';
-	import FluentEmojiDroplet from '~icons/fluent-emoji/droplet';
+	import IconWind from '~icons/fluent/weather-cloudy-20-regular';
+	import IconDrop from '~icons/fluent/drop-20-regular';
 
 	interface Props {
 		alerts: RideAlert[];
@@ -28,7 +29,7 @@
 		if (kind === 'heavy-rain' || kind === 'rain') return IconWeatherRain;
 		if (kind === 'freezing') return IconWeatherSnow;
 		if (kind === 'heat') return IconWeatherSunny;
-		return FluentEmojiDashingAway;
+		return IconWind;
 	}
 
 	/** A window across midnight needs the date of its end. */
@@ -41,48 +42,54 @@
 	}
 </script>
 
-<div class="card bg-base-100 border-base-300 border">
-	<div class="card-body p-4">
-		<h2 class="card-title text-base md:text-lg">Ride Alerts</h2>
-
-		{#if alerts.length === 0 && rainWindows.length === 0}
-			<p class="text-sm opacity-70">
-				{hasForecast
-					? 'No ride alerts: wind, rain and temperature look fine.'
-					: 'No forecast data covers this ride.'}
-			</p>
-		{:else}
-			{#if alerts.length > 0}
-				<ul class="space-y-2">
-					{#each alerts as alert (alert.kind)}
-						{@const AlertIcon = alertIcon(alert.kind)}
-						<li class="alert {alertClass(alert.severity)} alert-soft items-start text-sm">
-							<AlertIcon class="mt-0.5 shrink-0 text-xl" aria-hidden="true" />
-							<div>
-								<div class="font-semibold">
-									{alert.title}
-									{#if alert.at}
-										<span class="font-normal opacity-70">· {formatTime(alert.at)}</span>
-									{/if}
-								</div>
-								<div class="opacity-80">{alert.detail}</div>
-							</div>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-
-			{#if rainWindows.length > 0}
-				<div class="mt-1 flex flex-wrap items-center gap-2">
-					<FluentEmojiDroplet class="text-base" aria-hidden="true" />
-					<span class="text-xs opacity-70">Rain windows</span>
-					{#each rainWindows as window (window.start.getTime())}
-						<span class="badge badge-info badge-outline badge-sm">
-							{windowLabel(window)} · {window.totalPrecipitation.toFixed(1)} mm
-						</span>
-					{/each}
-				</div>
-			{/if}
+<div class="surface surface-body">
+	<div class="flex items-center gap-3">
+		<span class="icon-chip bg-warning/15 text-warning">
+			<IconWarning class="size-5" aria-hidden="true" />
+		</span>
+		<h2 class="section-title">Ride Alerts</h2>
+		{#if alerts.length > 0}
+			<span class="badge badge-warning badge-soft badge-sm ml-auto">{alerts.length}</span>
 		{/if}
 	</div>
+
+	{#if alerts.length === 0 && rainWindows.length === 0}
+		<p class="text-base-content/70 mt-3 text-sm">
+			{hasForecast
+				? 'No ride alerts: wind, rain and temperature look fine.'
+				: 'No forecast data covers this ride.'}
+		</p>
+	{:else}
+		{#if alerts.length > 0}
+			<ul class="mt-3 space-y-2">
+				{#each alerts as alert (alert.kind)}
+					{@const AlertIcon = alertIcon(alert.kind)}
+					<li class="alert {alertClass(alert.severity)} alert-soft items-start text-sm">
+						<AlertIcon class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+						<div>
+							<div class="font-semibold">
+								{alert.title}
+								{#if alert.at}
+									<span class="font-normal opacity-70">· {formatTime(alert.at)}</span>
+								{/if}
+							</div>
+							<div class="opacity-80">{alert.detail}</div>
+						</div>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+
+		{#if rainWindows.length > 0}
+			<div class="mt-3 flex flex-wrap items-center gap-2">
+				<IconDrop class="text-info size-4" aria-hidden="true" />
+				<span class="text-base-content/65 text-xs">Rain windows</span>
+				{#each rainWindows as window (window.start.getTime())}
+					<span class="badge badge-info badge-soft badge-sm">
+						{windowLabel(window)} · {window.totalPrecipitation.toFixed(1)} mm
+					</span>
+				{/each}
+			</div>
+		{/if}
+	{/if}
 </div>
