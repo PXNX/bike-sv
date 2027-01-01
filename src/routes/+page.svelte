@@ -8,6 +8,8 @@
 	import IconClock from '~icons/fluent/clock-20-regular';
 	import IconUpload from '~icons/fluent/arrow-upload-20-regular';
 	import IconSun from '~icons/fluent/weather-sunny-20-regular';
+	import IconNavigation from '~icons/fluent/navigation-20-regular';
+	import IconLock from '~icons/fluent/lock-closed-20-regular';
 
 	const features = [
 		{
@@ -47,7 +49,7 @@
 		},
 		{
 			title: 'Add pauses',
-			body: 'Tap the map to plan coffee stops and rest breaks, with the duration of each pause.'
+			body: 'Select the map or enter a distance to add coffee stops and rest breaks, with the duration of each pause.'
 		},
 		{
 			title: 'Read the plan',
@@ -102,6 +104,10 @@
 					</a>
 					<a href={resolve('/about')} class="btn btn-ghost btn-lg rounded-full"> How it works </a>
 				</div>
+				<p class="text-base-content/70 mt-4 flex items-center gap-1.5 text-xs">
+					<IconLock class="size-3.5 shrink-0" aria-hidden="true" />
+					Routes stay in your browser until you save. Free with Google sign-in.
+				</p>
 				<dl class="border-base-300 mt-10 grid max-w-lg grid-cols-3 gap-4 border-t pt-6">
 					<div>
 						<dt class="text-base-content/60 text-xs font-semibold tracking-wide uppercase">
@@ -131,7 +137,7 @@
 					<div class="flex items-start justify-between gap-3">
 						<div>
 							<p class="eyebrow">Sample ride</p>
-							<h2 class="mt-1 text-lg font-bold tracking-tight">Sunday loop</h2>
+							<p class="mt-1 text-lg font-bold tracking-tight">Sunday loop</p>
 						</div>
 						<span class="badge badge-success badge-soft gap-1 text-xs">
 							<IconClock class="size-3.5" aria-hidden="true" />
@@ -204,7 +210,7 @@
 							class="border-base-300 bg-base-200/60 flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
 						>
 							<span class="flex items-center gap-2">
-								<IconBike class="text-success size-4" aria-hidden="true" />
+								<IconNavigation class="text-success size-4" aria-hidden="true" />
 								Tailwind along the climb
 							</span>
 							<span class="font-semibold tabular-nums">8 km/h</span>
@@ -247,7 +253,7 @@
 				<p class="eyebrow">Workflow</p>
 				<h2 id="how-title" class="mt-1 text-2xl font-bold tracking-tight">How it works</h2>
 			</div>
-			<p class="text-base-content/65 max-w-sm text-sm">
+			<p class="text-base-content/70 max-w-sm text-sm">
 				Four small steps between a GPX file and a confident departure time.
 			</p>
 		</div>

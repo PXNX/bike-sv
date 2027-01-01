@@ -21,12 +21,12 @@
 
 <div class="page-container py-8 md:py-12">
 	<div class="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
-		<aside class="lg:sticky lg:top-24">
+		<aside class="hidden lg:sticky lg:top-24 lg:block" aria-label="Privacy policy sidebar">
 			<p class="eyebrow">Legal</p>
 			<nav aria-label="Privacy policy sections" class="mt-3 hidden space-y-1 text-sm lg:block">
 				{#each sections as section (section.id)}
 					<a
-						class="text-base-content/70 hover:bg-base-300/60 hover:text-base-content block rounded-lg px-3 py-1.5 transition-colors"
+						class="text-base-content/70 hover:bg-base-300/60 hover:text-base-content block rounded-lg px-3 py-2 transition-colors"
 						href={`#${section.id}`}
 					>
 						{section.label}
@@ -43,12 +43,25 @@
 			</div>
 		</aside>
 
-		<article class="surface surface-body">
+		<article class="surface surface-body min-w-0">
+			<details class="surface surface-body mb-4 lg:hidden">
+				<summary class="cursor-pointer text-sm font-semibold">On this page</summary>
+				<nav aria-label="Privacy policy sections" class="mt-3 grid gap-1 text-sm">
+					{#each sections as section (section.id)}
+						<a
+							class="text-base-content/70 hover:bg-base-300/60 hover:text-base-content block rounded-lg px-2 py-2 transition-colors"
+							href={`#${section.id}`}
+						>
+							{section.label}
+						</a>
+					{/each}
+				</nav>
+			</details>
 			<div
-				class="prose prose-invert prose-sm sm:prose-base prose-headings:tracking-tight max-w-none"
+				class="prose prose-invert prose-sm sm:prose-base prose-headings:tracking-tight max-w-[68ch]"
 			>
 				<h1>Privacy Policy</h1>
-				<p class="text-base-content/65 text-sm">
+				<p class="text-base-content/70 text-sm">
 					<strong>Effective date:</strong> 15 December 2026
 				</p>
 
@@ -98,16 +111,21 @@
 							class="link"
 							href="https://policies.google.com/privacy"
 							target="_blank"
-							rel="noopener"
+							rel="noopener noreferrer"
 						>
-							Google's privacy policy
+							Google's privacy policy<span class="sr-only"> (opens in a new tab)</span>
 						</a>.
 					</li>
 					<li>
 						<strong>Open-Meteo</strong> – weather data. The coordinates and dates of the midpoint of
 						your route are sent to
-						<a class="link" href="https://open-meteo.com/en/terms" target="_blank" rel="noopener">
-							Open-Meteo
+						<a
+							class="link"
+							href="https://open-meteo.com/en/terms"
+							target="_blank"
+							rel="noopener noreferrer"
+						>
+							Open-Meteo<span class="sr-only"> (opens in a new tab)</span>
 						</a>.
 					</li>
 					<li>

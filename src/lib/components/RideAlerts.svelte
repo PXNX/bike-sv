@@ -70,10 +70,10 @@
 							<div class="font-semibold">
 								{alert.title}
 								{#if alert.at}
-									<span class="font-normal opacity-70">· {formatTime(alert.at)}</span>
+									<span class="font-normal">· {formatTime(alert.at)}</span>
 								{/if}
 							</div>
-							<div class="opacity-80">{alert.detail}</div>
+							<div>{alert.detail}</div>
 						</div>
 					</li>
 				{/each}
@@ -83,7 +83,7 @@
 		{#if rainWindows.length > 0}
 			<div class="mt-3 flex flex-wrap items-center gap-2">
 				<IconDrop class="text-info size-4" aria-hidden="true" />
-				<span class="text-base-content/65 text-xs">Rain windows</span>
+				<span class="text-base-content/70 text-xs">Rain windows</span>
 				{#each rainWindows as window (window.start.getTime())}
 					<span class="badge badge-info badge-soft badge-sm">
 						{windowLabel(window)} · {window.totalPrecipitation.toFixed(1)} mm

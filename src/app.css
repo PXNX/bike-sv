@@ -78,6 +78,11 @@
 @layer base {
 	html {
 		scroll-behavior: smooth;
+		scroll-padding-top: 5rem;
+	}
+
+	[hidden] {
+		display: none !important;
 	}
 
 	body {
@@ -97,6 +102,25 @@
 				transparent 55%
 			);
 		background-attachment: fixed;
+	}
+
+	@media (max-width: 768px) {
+		body {
+			background-attachment: scroll;
+		}
+	}
+
+	@media (pointer: coarse) {
+		.btn-sm,
+		.input-sm,
+		.file-input-sm,
+		.select-sm {
+			min-height: 2.75rem;
+		}
+
+		.btn-sm.btn-square {
+			min-width: 2.75rem;
+		}
 	}
 
 	:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {

@@ -7,7 +7,7 @@
 		<IconUpload class="size-5" aria-hidden="true" />
 	</span>
 	<h2 class="mt-3 text-base font-semibold">No saved trips yet</h2>
-	<p class="text-base-content/65 mt-1 text-sm">
-		Upload a GPX route on the left to plan and save your first trip.
+	<p class="text-base-content/70 mt-1 text-sm">
+		Upload a GPX route to plan and save your first trip.
 	</p>
 </div>

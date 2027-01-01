@@ -94,7 +94,7 @@
 		</span>
 		<h2 class="section-title">Elevation</h2>
 		{#if elevation.hasElevation}
-			<div class="text-base-content/65 ml-auto text-xs tabular-nums">
+			<div class="text-base-content/70 ml-auto text-xs tabular-nums">
 				{Math.round(elevation.gain)} m up · {Math.round(elevation.loss)} m down
 			</div>
 		{/if}

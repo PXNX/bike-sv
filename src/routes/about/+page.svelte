@@ -7,7 +7,6 @@
 	import IconMap from '~icons/fluent/map-20-regular';
 	import IconWeather from '~icons/fluent/weather-partly-cloudy-day-20-regular';
 	import IconLock from '~icons/fluent/lock-closed-20-regular';
-	import IconUpload from '~icons/fluent/arrow-upload-20-regular';
 
 	const credits = [
 		{
@@ -51,7 +50,7 @@
 
 <div class="page-container-narrow py-8 md:py-12">
 	<header class="mb-8">
-		<p class="eyebrow">About this app</p>
+		<p class="eyebrow">Bike Trip Weather Analyzer</p>
 		<h1 class="mt-1 text-3xl font-bold tracking-tight md:text-4xl">About</h1>
 		<p class="text-base-content/70 mt-2 max-w-2xl text-base leading-relaxed">
 			Weather-aware planning for bike trips: route, forecast, daylight and gear in one place.
@@ -101,11 +100,11 @@
 	<section class="surface surface-body mt-4">
 		<div class="flex items-center gap-3">
 			<span class="icon-chip bg-primary/10 text-primary">
-				<IconUpload class="size-5" aria-hidden="true" />
+				<IconIcons class="size-5" aria-hidden="true" />
 			</span>
 			<div>
 				<h2 class="section-title">Credits</h2>
-				<p class="text-base-content/65 mt-0.5 text-sm">This app is built on open projects.</p>
+				<p class="text-base-content/70 mt-0.5 text-sm">This app is built on open projects.</p>
 			</div>
 		</div>
 		<ul class="mt-4 grid gap-3 sm:grid-cols-2">
@@ -123,9 +122,10 @@
 						</span>
 						<span class="min-w-0 flex-1">
 							<span class="block text-sm font-semibold">{credit.name}</span>
-							<span class="text-base-content/65 block text-xs">{credit.description}</span>
+							<span class="text-base-content/70 block text-xs">{credit.description}</span>
 						</span>
 						<IconOpen class="text-base-content/60 size-4 shrink-0" aria-hidden="true" />
+						<span class="sr-only"> (opens in a new tab)</span>
 					</a>
 				</li>
 			{/each}

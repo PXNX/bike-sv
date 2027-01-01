@@ -6,6 +6,7 @@
 		type WindSummary
 	} from '#lib/domain/weather';
 	import IconWeather from '~icons/fluent/weather-partly-cloudy-day-20-regular';
+	import IconArrowUp from '~icons/fluent/arrow-up-20-regular';
 
 	interface Props {
 		conditions: RouteCondition[];
@@ -38,9 +39,7 @@
 	</div>
 
 	{#if conditions.length === 0}
-		<p class="text-base-content/70 mt-3 text-sm">
-			Conditions will appear after analysis completes.
-		</p>
+		<p class="text-base-content/70 mt-3 text-sm">No forecast data for this route.</p>
 	{:else}
 		<ul class="mt-4 grid grid-cols-2 gap-2 @sm:grid-cols-3 @2xl:grid-cols-4">
 			{#each conditions as condition (condition.distanceKm)}
@@ -70,14 +69,13 @@
 						{/if}
 						{#if condition.wind}
 							<div class="text-base-content/70 mt-1.5 flex items-center gap-1 text-xs">
-								<span
+								<IconArrowUp
+									class="size-3.5 shrink-0"
 									aria-hidden="true"
-									style={`display:inline-block; transform: rotate(${condition.weather.windDirection + 180 - condition.heading}deg)`}
-								>
-									↑
-								</span>
+									style={`transform: rotate(${condition.weather.windDirection + 180 - condition.heading}deg)`}
+								/>
 								<span class="capitalize">{condition.wind.label}</span>
-								<span class="text-base-content/55">
+								<span class="text-base-content/70">
 									{Math.abs(condition.wind.headwind).toFixed(0)} km/h
 								</span>
 							</div>

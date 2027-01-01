@@ -22,6 +22,8 @@
 	}
 
 	let { weatherData, expanded = false, onToggle }: Props = $props();
+	const uid = $props.id();
+	const panelId = `weather-forecast-${uid}`;
 
 	// Without a toggle the section cannot be collapsed, so show it open.
 	const open = $derived(!onToggle || expanded);
@@ -64,7 +66,7 @@
 				onclick={onToggle}
 				class="flex w-full items-center justify-between gap-2 text-left"
 				aria-expanded={open}
-				aria-controls="weather-forecast-panel"
+				aria-controls={panelId}
 			>
 				<span class="flex items-center gap-3">
 					<span class="icon-chip bg-primary/10 text-primary">
@@ -88,43 +90,41 @@
 		</div>
 	{/if}
 
-	{#if open}
-		<ul id="weather-forecast-panel" class="divide-base-300 mt-3 divide-y">
-			{#each weatherData as weather, i (`${weather.time.getTime()}-${i}`)}
-				{@const WeatherIcon = getWeatherIcon(weather.weatherCode)}
-				<li class="flex items-center gap-3 py-2.5">
-					<span class="w-11 shrink-0 font-mono text-xs tabular-nums">
-						{formatTime(weather.time)}
-					</span>
-					<span class="icon-chip size-8 rounded-lg {getWeatherTone(weather.weatherCode)}">
-						<WeatherIcon class="size-4" aria-hidden="true" />
-					</span>
-					<div class="min-w-0 flex-1">
-						<div class="flex flex-wrap items-baseline gap-x-2">
-							<span class="text-sm font-semibold tabular-nums {getTempColor(weather.temperature)}">
-								{weather.temperature.toFixed(1)}°C
-							</span>
-							<span class="text-base-content/80 truncate text-sm">
-								{getWeatherDescription(weather.weatherCode)}
-							</span>
-						</div>
-						<div
-							class="text-base-content/60 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs"
-						>
-							<span class="flex items-center gap-1">
-								<IconWind class="size-3.5" aria-hidden="true" />
-								{weather.windSpeed.toFixed(1)} km/h
-							</span>
-							{#if weather.precipitation > 0}
-								<span class="text-info flex items-center gap-1 font-medium">
-									<IconDrop class="size-3.5" aria-hidden="true" />
-									{weather.precipitation.toFixed(1)} mm
-								</span>
-							{/if}
-						</div>
+	<ul id={panelId} hidden={!open} class="divide-base-300 mt-3 divide-y">
+		{#each weatherData as weather, i (`${weather.time.getTime()}-${i}`)}
+			{@const WeatherIcon = getWeatherIcon(weather.weatherCode)}
+			<li class="flex items-center gap-3 py-2.5">
+				<span class="w-11 shrink-0 font-mono text-xs tabular-nums">
+					{formatTime(weather.time)}
+				</span>
+				<span class="icon-chip size-8 rounded-lg {getWeatherTone(weather.weatherCode)}">
+					<WeatherIcon class="size-4" aria-hidden="true" />
+				</span>
+				<div class="min-w-0 flex-1">
+					<div class="flex flex-wrap items-baseline gap-x-2">
+						<span class="text-sm font-semibold tabular-nums {getTempColor(weather.temperature)}">
+							{weather.temperature.toFixed(1)}°C
+						</span>
+						<span class="text-base-content/80 truncate text-sm">
+							{getWeatherDescription(weather.weatherCode)}
+						</span>
 					</div>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+					<div
+						class="text-base-content/60 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs"
+					>
+						<span class="flex items-center gap-1">
+							<IconWind class="size-3.5" aria-hidden="true" />
+							{weather.windSpeed.toFixed(1)} km/h
+						</span>
+						{#if weather.precipitation > 0}
+							<span class="text-info flex items-center gap-1 font-medium">
+								<IconDrop class="size-3.5" aria-hidden="true" />
+								{weather.precipitation.toFixed(1)} mm
+							</span>
+						{/if}
+					</div>
+				</div>
+			</li>
+		{/each}
+	</ul>
 </div>

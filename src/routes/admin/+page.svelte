@@ -103,7 +103,7 @@
 		{#each summaryCards as card (card.label)}
 			{@const Icon = card.icon}
 			<div class="surface p-4">
-				<dt class="text-base-content/65 flex items-center gap-2 text-xs font-medium">
+				<dt class="text-base-content/70 flex items-center gap-2 text-xs font-medium">
 					<span class="icon-chip size-7 rounded-lg {card.tone}">
 						<Icon class="size-4" aria-hidden="true" />
 					</span>
@@ -133,13 +133,13 @@
 							<caption class="sr-only">Request counts and latency by route</caption>
 							<thead>
 								<tr>
-									<th>Route</th>
-									<th class="text-right">Requests</th>
-									<th class="text-right">Errors</th>
-									<th class="text-right">Avg</th>
-									<th class="text-right">p50</th>
-									<th class="text-right">p95</th>
-									<th class="text-right">Max</th>
+									<th scope="col">Route</th>
+									<th scope="col" class="text-right">Requests</th>
+									<th scope="col" class="text-right">Errors</th>
+									<th scope="col" class="text-right">Avg</th>
+									<th scope="col" class="text-right">p50</th>
+									<th scope="col" class="text-right">p95</th>
+									<th scope="col" class="text-right">Max</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -192,23 +192,23 @@
 				</h2>
 				<dl class="mt-3 grid grid-cols-2 gap-2.5 text-sm">
 					<div class="stat-tile">
-						<dt class="text-base-content/65 text-xs">Users</dt>
+						<dt class="text-base-content/70 text-xs">Users</dt>
 						<dd class="mt-1 text-xl font-semibold tabular-nums">{totals.users}</dd>
 					</div>
 					<div class="stat-tile">
-						<dt class="text-base-content/65 text-xs">Sessions</dt>
+						<dt class="text-base-content/70 text-xs">Sessions</dt>
 						<dd class="mt-1 text-xl font-semibold tabular-nums">{totals.sessions}</dd>
 					</div>
 					<div class="stat-tile">
-						<dt class="text-base-content/65 text-xs">Trips</dt>
+						<dt class="text-base-content/70 text-xs">Trips</dt>
 						<dd class="mt-1 text-xl font-semibold tabular-nums">{totals.trips}</dd>
 					</div>
 					<div class="stat-tile">
-						<dt class="text-base-content/65 text-xs">Public trips</dt>
+						<dt class="text-base-content/70 text-xs">Public trips</dt>
 						<dd class="mt-1 text-xl font-semibold tabular-nums">{totals.publicTrips}</dd>
 					</div>
 					<div class="stat-tile col-span-2">
-						<dt class="text-base-content/65 text-xs">Pauses</dt>
+						<dt class="text-base-content/70 text-xs">Pauses</dt>
 						<dd class="mt-1 text-xl font-semibold tabular-nums">{totals.pauses}</dd>
 					</div>
 				</dl>
@@ -222,7 +222,10 @@
 					<ul class="mt-3 space-y-2.5">
 						{#each data.tripsPerDay as entry (entry.day)}
 							<li class="flex items-center gap-3 text-sm">
-								<time class="w-12 shrink-0 font-mono text-xs opacity-70" datetime={entry.day}>
+								<time
+									class="text-base-content/70 w-12 shrink-0 font-mono text-xs"
+									datetime={entry.day}
+								>
 									{entry.day.slice(5)}
 								</time>
 								<div

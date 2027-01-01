@@ -44,8 +44,17 @@
 	});
 
 	function goBack() {
-		if (window.history.length > 1) window.history.back();
-		else goto(resolve('/'));
+		if (document.referrer) {
+			try {
+				if (new URL(document.referrer).origin === window.location.origin) {
+					window.history.back();
+					return;
+				}
+			} catch {
+				// Malformed referrer: fall through to home.
+			}
+		}
+		goto(resolve('/'));
 	}
 </script>
 

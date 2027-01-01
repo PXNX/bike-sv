@@ -32,6 +32,8 @@
 	}: TripMapProps = $props();
 
 	let mapElement = $state<any>(null);
+	const prefersReducedMotion =
+		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 	let mapInstance = $state<any>(null);
 
 	// Use the bounds that came with the parsed GPX when available, and only
@@ -150,7 +152,9 @@
 			bind:this={mapElement}
 			options={{
 				center: mapCenter,
-				zoom: 13
+				zoom: 13,
+				zoomAnimation: !prefersReducedMotion,
+				fadeAnimation: !prefersReducedMotion
 			}}
 			onclick={handleMapClick}
 			onLoad={handleMapReady}

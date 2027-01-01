@@ -49,7 +49,9 @@
 	// that for their Open Graph preview.
 	let TripMap = $state<Component<TripMapProps> | null>(null);
 	let mapFailed = $state(false);
-	onMount(() => {
+
+	function loadMap() {
+		mapFailed = false;
 		import('#lib/components/TripMap.svelte')
 			.then((module) => {
 				TripMap = module.default;
@@ -58,7 +60,9 @@
 				console.error('Error loading map:', err);
 				mapFailed = true;
 			});
-	});
+	}
+
+	onMount(loadMap);
 
 	// Local copy of the editable trip fields. The server data stays untouched
 	// until the next load, so edits show up immediately without a reload.
@@ -138,11 +142,13 @@
 
 		try {
 			const parsed = parseGPX(data.trip.gpxData);
-			const nextPauses: Pause[] = data.pauses.map((p) => ({
-				distanceKm: p.distanceKm,
-				durationMinutes: p.durationMinutes,
-				point: { lat: p.lat, lon: p.lon }
-			}));
+			const nextPauses: Pause[] = data.pauses
+				.map((p) => ({
+					distanceKm: p.distanceKm,
+					durationMinutes: p.durationMinutes,
+					point: { lat: p.lat, lon: p.lon }
+				}))
+				.toSorted((a, b) => a.distanceKm - b.distanceKm);
 			// Keep the route visible when only the weather request fails.
 			gpxData = parsed;
 			pauses = nextPauses;
@@ -253,6 +259,7 @@
 	}
 
 	function openEdit() {
+		if (editing) return;
 		editName = tripName;
 		editDate = dateInputValue(tripStart);
 		editTime = timeInputValue(tripStart);
@@ -264,10 +271,11 @@
 
 	function closeEdit() {
 		editing = false;
-		editButton?.focus();
+		tick().then(() => editButton?.focus());
 	}
 
 	async function saveEdit() {
+		if (savingEdit) return;
 		const start = new Date(`${editDate}T${editTime}`);
 		if (Number.isNaN(start.getTime())) {
 			editError = 'Set a valid start date and time';
@@ -350,11 +358,19 @@
 			tripStart = new Date(data.trip.startTime);
 			editing = false;
 			recomputing = false;
+			deleting = false;
+			duplicating = false;
+			copied = false;
+			copyFailed = false;
+			mapFailed = false;
+			editError = '';
+			errorMessage = '';
 			actionError = '';
 			gpxData = null;
 			pauses = [];
 			weather = null;
 			analysis = null;
+			if (!TripMap) loadMap();
 			loadTripData();
 		});
 	});
@@ -380,6 +396,32 @@
 	{/if}
 </svelte:head>
 
+<svelte:window
+	onkeydown={(e) => {
+		if (editing && !savingEdit && e.key === 'Escape') {
+			e.preventDefault();
+			closeEdit();
+		}
+	}}
+/>
+
+<div class="sr-only" role="status" aria-live="polite">
+	{#if loading}
+		Loading trip…
+	{:else if recomputing}
+		Updating analysis…
+	{:else if analysis}
+		{formatAnalysisAnnouncement(analysis)}
+	{/if}
+</div>
+<div class="sr-only" role="status" aria-live="polite">
+	{#if copied}
+		Share link copied.
+	{:else if copyFailed}
+		Could not copy the share link.
+	{/if}
+</div>
+
 <div
 	class="page-container space-y-5 py-6 md:py-8"
 	aria-busy={loading || recomputing || deleting || duplicating}
@@ -404,7 +446,7 @@
 						{tripPublic ? 'Public' : 'Private'}
 					</span>
 				</div>
-				<h1 class="mt-1 truncate text-2xl font-bold tracking-tight md:text-3xl" title={tripName}>
+				<h1 class="mt-1 text-2xl font-bold tracking-tight break-words md:text-3xl">
 					{tripName}
 				</h1>
 			</div>
@@ -427,7 +469,7 @@
 					class="btn btn-outline btn-sm md:btn-md gap-1.5"
 				>
 					<IconDownload class="size-4" aria-hidden="true" />
-					GPX
+					Download GPX
 				</a>
 
 				{#if data.isOwner}
@@ -445,6 +487,9 @@
 						type="button"
 						bind:this={editButton}
 						onclick={openEdit}
+						disabled={editing}
+						aria-expanded={editing}
+						aria-controls="edit-trip-form"
 						class="btn btn-primary btn-sm md:btn-md gap-1.5"
 					>
 						<IconEdit class="size-4" aria-hidden="true" />
@@ -505,85 +550,84 @@
 		<progress class="progress progress-primary w-full" aria-label="Updating analysis"></progress>
 	{/if}
 
-	<div class="sr-only" role="status" aria-live="polite">
-		{#if loading}
-			Loading trip…
-		{:else if recomputing}
-			Updating analysis…
-		{:else if analysis}
-			{formatAnalysisAnnouncement(analysis)}
-		{:else if copied}
-			Share link copied.
-		{:else if copyFailed}
-			Could not copy the share link.
-		{/if}
-	</div>
-
 	{#if editing}
 		<div class="surface max-w-2xl p-4 sm:p-5">
 			<form
+				id="edit-trip-form"
 				class="grid gap-4"
 				onsubmit={(e) => {
 					e.preventDefault();
 					saveEdit();
 				}}
 			>
-				<div class="flex items-center gap-3">
-					<span class="icon-chip bg-primary/10 text-primary">
-						<IconEdit class="size-5" aria-hidden="true" />
-					</span>
-					<h2 class="section-title">Edit Trip</h2>
-				</div>
-
-				{#if editError}
-					<div class="alert alert-error alert-soft text-sm" role="alert">{editError}</div>
-				{/if}
-
-				<div>
-					<label class="label text-xs font-medium" for="edit-name">Trip name</label>
-					<input
-						id="edit-name"
-						bind:this={editNameInput}
-						type="text"
-						maxlength="120"
-						bind:value={editName}
-						class="input input-sm w-full"
-					/>
-				</div>
-
-				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-					<div>
-						<label class="label text-xs font-medium" for="edit-date">Start date</label>
-						<input id="edit-date" type="date" bind:value={editDate} class="input input-sm w-full" />
+				<fieldset class="grid gap-4" disabled={savingEdit}>
+					<div class="flex items-center gap-3">
+						<span class="icon-chip bg-primary/10 text-primary">
+							<IconEdit class="size-5" aria-hidden="true" />
+						</span>
+						<h2 class="section-title">Edit trip</h2>
 					</div>
+
+					{#if editError}
+						<div class="alert alert-error alert-soft text-sm" role="alert">{editError}</div>
+					{/if}
+
 					<div>
-						<label class="label text-xs font-medium" for="edit-time">Start time</label>
-						<input id="edit-time" type="time" bind:value={editTime} class="input input-sm w-full" />
+						<label class="label text-xs font-medium" for="edit-name">Trip name</label>
+						<input
+							id="edit-name"
+							bind:this={editNameInput}
+							type="text"
+							maxlength="120"
+							bind:value={editName}
+							class="input input-sm w-full"
+						/>
 					</div>
-				</div>
 
-				<label class="label cursor-pointer justify-start gap-2 py-1">
-					<input type="checkbox" bind:checked={editPublic} class="checkbox checkbox-sm" />
-					<span class="label-text text-sm">Make trip public (shareable link)</span>
-				</label>
+					<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+						<div>
+							<label class="label text-xs font-medium" for="edit-date">Start date</label>
+							<input
+								id="edit-date"
+								type="date"
+								bind:value={editDate}
+								class="input input-sm w-full"
+							/>
+						</div>
+						<div>
+							<label class="label text-xs font-medium" for="edit-time">Start time</label>
+							<input
+								id="edit-time"
+								type="time"
+								bind:value={editTime}
+								class="input input-sm w-full"
+							/>
+						</div>
+					</div>
 
-				<div class="flex flex-wrap gap-2">
-					<button
-						type="submit"
-						class="btn btn-primary btn-sm"
-						disabled={savingEdit || !editName.trim() || !editDate || !editTime}
-					>
-						{savingEdit ? 'Saving…' : 'Save changes'}
-					</button>
-					<button
-						type="button"
-						class="btn btn-ghost btn-sm"
-						disabled={savingEdit}
-						onclick={closeEdit}
-					>
-						Cancel
-					</button>
-				</div>
+					<label class="label cursor-pointer justify-start gap-2 py-1">
+						<input type="checkbox" bind:checked={editPublic} class="checkbox checkbox-sm" />
+						<span class="label-text text-sm">Make trip public (shareable link)</span>
+					</label>
+
+					<div class="flex flex-wrap gap-2">
+						<button
+							type="submit"
+							class="btn btn-primary btn-sm"
+							disabled={savingEdit || !editName.trim() || !editDate || !editTime}
+						>
+							{savingEdit ? 'Saving…' : 'Save changes'}
+						</button>
+						<button
+							type="button"
+							class="btn btn-ghost btn-sm"
+							disabled={savingEdit}
+							onclick={closeEdit}
+						>
+							Cancel
+						</button>
+					</div>
+				</fieldset>
 			</form>
 		</div>
 	{/if}
@@ -611,131 +655,113 @@
 				hasElevation={gpxData.elevation.hasElevation}
 				arrival={analysis.plan.arrival}
 				alertsCount={analysis.alerts.length}
-				gradeAdjusted={analysis.gradeAdjusted}
 			/>
 		{/if}
 
+		<!-- Map stays pinned on wide screens; all cards share one DOM and visual order. -->
 		<div
-			class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]"
+			class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]"
 		>
-			<!-- Left column -->
-			<div class="contents lg:block lg:space-y-4">
-				<div class="order-1 lg:sticky lg:top-20 lg:order-none">
-					<section class="surface surface-body">
-						<div class="flex items-center gap-3">
-							<span class="icon-chip bg-primary/10 text-primary">
-								<IconMap class="size-5" aria-hidden="true" />
-							</span>
-							<h2 class="section-title">Route Map</h2>
-						</div>
+			<section class="surface surface-body lg:sticky lg:top-20">
+				<div class="flex items-center gap-3">
+					<span class="icon-chip bg-primary/10 text-primary">
+						<IconMap class="size-5" aria-hidden="true" />
+					</span>
+					<h2 class="section-title">Route map</h2>
+				</div>
+				<div class="border-base-300 mt-4 h-[300px] overflow-hidden rounded-xl border md:h-[420px]">
+					{#if TripMap}
+						<TripMap
+							points={gpxData.points}
+							cumulativeKm={gpxData.cumulativeKm}
+							bounds={gpxData.bounds}
+							{pauses}
+							allowPauseAdd={false}
+						/>
+					{:else if mapFailed}
 						<div
-							class="border-base-300 mt-4 h-[300px] overflow-hidden rounded-xl border md:h-[420px]"
+							class="bg-base-200 flex h-full flex-col items-center justify-center gap-3 rounded-lg"
 						>
-							{#if TripMap}
-								<TripMap
-									points={gpxData.points}
-									cumulativeKm={gpxData.cumulativeKm}
-									bounds={gpxData.bounds}
-									{pauses}
-									allowPauseAdd={false}
-								/>
-							{:else if mapFailed}
-								<div class="bg-base-200 flex h-full items-center justify-center rounded-lg">
-									<p class="text-base-content/70 text-sm">The map could not be loaded.</p>
-								</div>
-							{:else}
-								<div class="skeleton h-full w-full" aria-hidden="true"></div>
-							{/if}
+							<p class="text-base-content/70 text-sm">The map could not be loaded.</p>
+							<button type="button" class="btn btn-outline btn-sm" onclick={loadMap}>
+								Retry map
+							</button>
 						</div>
-					</section>
+					{:else}
+						<div class="skeleton h-full w-full" aria-hidden="true"></div>
+					{/if}
 				</div>
+			</section>
 
-				<div class="order-5 lg:order-none">
-					<PauseList {pauses} expanded={showPauses} onToggle={() => (showPauses = !showPauses)} />
-				</div>
-
-				<div class="order-6 lg:order-none">
-					<ElevationProfile
-						points={gpxData.points}
-						cumulativeKm={gpxData.cumulativeKm}
-						elevation={gpxData.elevation}
+			<div class="min-w-0 space-y-4">
+				{#if analysis}
+					<RideSummary
+						plan={analysis.plan}
+						sunTimes={weather?.sun ?? null}
+						tripStart={tripStartDateTime}
 					/>
-				</div>
+					<RideAlerts
+						alerts={analysis.alerts}
+						rainWindows={analysis.rainWindows}
+						hasForecast={analysis.windowWeather.length > 0}
+					/>
+				{/if}
+
+				<PauseList {pauses} expanded={showPauses} onToggle={() => (showPauses = !showPauses)} />
+
+				<ElevationProfile
+					points={gpxData.points}
+					cumulativeKm={gpxData.cumulativeKm}
+					elevation={gpxData.elevation}
+				/>
 
 				{#if analysis}
-					<div class="order-7 lg:order-none">
-						<RouteConditions conditions={analysis.conditions} wind={analysis.wind} />
-					</div>
+					<RouteConditions conditions={analysis.conditions} wind={analysis.wind} />
 				{/if}
 
 				{#if weather && weather.weather.length > 0}
-					<div class="order-12 lg:order-none">
-						<WeatherForecast
-							weatherData={weather.weather}
-							expanded={showWeather}
-							onToggle={() => (showWeather = !showWeather)}
-						/>
-					</div>
-				{/if}
-			</div>
-
-			<!-- Right rail -->
-			<div class="contents lg:block lg:space-y-4">
-				{#if analysis}
-					<div class="order-2 lg:order-none">
-						<RideSummary
-							plan={analysis.plan}
-							sunTimes={weather?.sun ?? null}
-							gradeAdjusted={analysis.gradeAdjusted}
-						/>
-					</div>
-					<div class="order-3 lg:order-none">
-						<RideAlerts
-							alerts={analysis.alerts}
-							rainWindows={analysis.rainWindows}
-							hasForecast={analysis.windowWeather.length > 0}
-						/>
-					</div>
+					<WeatherForecast
+						weatherData={weather.weather}
+						expanded={showWeather}
+						onToggle={() => (showWeather = !showWeather)}
+					/>
 				{/if}
 
 				{#if weather?.sun && analysis}
-					<div class="order-8 lg:order-none">
-						<SunChart
-							sunTimes={weather.sun}
-							tripStart={tripStartDateTime}
-							tripEnd={analysis.plan.arrival}
-						/>
-					</div>
+					<SunChart
+						sunTimes={weather.sun}
+						tripStart={tripStartDateTime}
+						tripEnd={analysis.plan.arrival}
+					/>
 				{/if}
 
 				{#if clothingRecs.length > 0}
-					<div class="order-9 lg:order-none">
-						<ClothingRecommendations
-							recommendations={clothingRecs}
-							expanded={showClothing}
-							onToggle={() => (showClothing = !showClothing)}
-						/>
-					</div>
+					<ClothingRecommendations
+						recommendations={clothingRecs}
+						expanded={showClothing}
+						onToggle={() => (showClothing = !showClothing)}
+					/>
 				{/if}
 
 				{#if analysis}
-					<div class="order-10 lg:order-none">
-						<TripTimeline
-							segments={analysis.plan.segments}
-							{pauses}
-							tripStart={tripStartDateTime}
-							expanded={showTimeline}
-							onToggle={() => (showTimeline = !showTimeline)}
-						/>
-					</div>
+					<TripTimeline
+						segments={analysis.plan.segments}
+						{pauses}
+						tripStart={tripStartDateTime}
+						expanded={showTimeline}
+						onToggle={() => (showTimeline = !showTimeline)}
+					/>
 				{/if}
 			</div>
 		</div>
 	{:else}
 		<div class="surface surface-body text-center">
 			<p class="text-base-content/70 text-sm">This trip has no route data to display.</p>
-			<a href={resolve('/(authorized)/trips')} class="btn btn-primary btn-sm mt-3">
-				Back to planner
+			<a
+				href={data.isOwner ? resolve('/(authorized)/trips') : resolve('/')}
+				class="btn btn-primary btn-sm mt-3"
+			>
+				{data.isOwner ? 'Back to planner' : 'Go home'}
 			</a>
 		</div>
 	{/if}

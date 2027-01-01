@@ -78,23 +78,21 @@
 				</span>
 				<span class="flex min-w-0 flex-col leading-none">
 					<span class="truncate text-sm font-bold tracking-tight">Bike Trip</span>
-					<span
-						class="text-base-content/60 text-[0.65rem] font-semibold tracking-[0.18em] uppercase"
-					>
+					<span class="text-base-content/60 text-xs font-semibold tracking-[0.18em] uppercase">
 						Weather
 					</span>
 				</span>
 			</a>
 
 			<nav
-				class="order-3 -mx-1 flex w-full items-center gap-0.5 overflow-x-auto px-1 pb-1 md:order-none md:mx-0 md:ml-4 md:w-auto md:overflow-visible md:pb-0"
+				class="order-3 -mx-1 flex w-full items-center gap-1 overflow-x-auto px-1 pb-1 md:order-none md:mx-0 md:ml-4 md:w-auto md:overflow-visible md:pb-0"
 				aria-label="Main navigation"
 			>
 				{#each links as link (link.href)}
 					{@const Icon = link.icon}
 					<a
 						href={resolve(link.href)}
-						class="btn btn-sm gap-1.5 rounded-full border-0 px-3"
+						class="btn btn-sm min-h-10 gap-1.5 rounded-full border-0 px-3"
 						class:btn-primary={isActive(link.path)}
 						class:btn-ghost={!isActive(link.path)}
 						aria-current={isActive(link.path) ? 'page' : undefined}
@@ -106,7 +104,7 @@
 				{#if data.user?.isAdmin}
 					<a
 						href={resolve('/admin')}
-						class="btn btn-sm gap-1.5 rounded-full border-0 px-3"
+						class="btn btn-sm min-h-10 gap-1.5 rounded-full border-0 px-3"
 						class:btn-primary={isActive('/admin')}
 						class:btn-ghost={!isActive('/admin')}
 						aria-current={isActive('/admin') ? 'page' : undefined}
@@ -121,11 +119,11 @@
 				{#if data.user}
 					<details class="dropdown dropdown-end">
 						<summary
-							class="btn btn-sm btn-ghost max-w-44 gap-2 rounded-full pr-2"
-							aria-label={`Account menu for ${data.user.name}`}
+							class="btn btn-sm btn-ghost min-h-10 max-w-44 gap-2 rounded-full pr-2"
+							aria-label={`${initials(data.user.name)} — account menu for ${data.user.name}`}
 						>
 							<span
-								class="bg-primary/15 text-primary flex size-6 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-bold"
+								class="bg-primary/15 text-primary flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
 							>
 								{initials(data.user.name)}
 							</span>
@@ -189,11 +187,13 @@
 					<li>
 						<a class="link link-hover text-base-content/80" href={resolve('/about')}> About </a>
 					</li>
-					<li>
-						<a class="link link-hover text-base-content/80" href={resolve('/auth/login')}>
-							Sign in
-						</a>
-					</li>
+					{#if !data.user}
+						<li>
+							<a class="link link-hover text-base-content/80" href={resolve('/auth/login')}>
+								Sign in
+							</a>
+						</li>
+					{/if}
 				</ul>
 			</div>
 
@@ -209,22 +209,22 @@
 					</li>
 					<li>
 						<a
-							class="link link-hover text-base-content/80"
+							class="link link-hover text-base-content/80 inline-block py-1"
 							href="https://open-meteo.com/"
 							target="_blank"
 							rel="noopener noreferrer"
 						>
-							Open-Meteo weather
+							Open-Meteo weather<span class="sr-only"> (opens in a new tab)</span>
 						</a>
 					</li>
 					<li>
 						<a
-							class="link link-hover text-base-content/80"
+							class="link link-hover text-base-content/80 inline-block py-1"
 							href="https://www.openstreetmap.org/copyright"
 							target="_blank"
 							rel="noopener noreferrer"
 						>
-							OpenStreetMap maps
+							OpenStreetMap maps<span class="sr-only"> (opens in a new tab)</span>
 						</a>
 					</li>
 				</ul>
@@ -233,9 +233,8 @@
 
 		<div class="border-base-300 border-t">
 			<div
-				class="page-container text-base-content/65 flex flex-col gap-1 py-4 text-xs sm:flex-row sm:items-center sm:justify-between"
+				class="page-container text-base-content/70 flex flex-col gap-1 py-4 text-xs sm:flex-row sm:items-center sm:justify-between"
 			>
-				<p>Weather by Open-Meteo · Maps by OpenStreetMap</p>
 				<p>Built for planning rides around the weather.</p>
 			</div>
 		</div>

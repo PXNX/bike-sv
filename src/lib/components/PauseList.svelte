@@ -16,6 +16,15 @@
 	let { pauses, expanded = true, onToggle, onRemove, onUpdateDuration }: Props = $props();
 	const editable = $derived(Boolean(onRemove || onUpdateDuration));
 	const open = $derived(!onToggle || expanded);
+	const uid = $props.id();
+	const panelId = `pause-list-${uid}`;
+
+	// planTrip sorts pauses by distance, so display them in the same order.
+	const sortedPauses = $derived(pauses.toSorted((a, b) => a.distanceKm - b.distanceKm));
+
+	function indexOfPause(pause: Pause): number {
+		return pauses.indexOf(pause);
+	}
 </script>
 
 <div class="surface surface-body">
@@ -26,7 +35,7 @@
 				onclick={onToggle}
 				class="flex w-full items-center justify-between gap-2 text-left"
 				aria-expanded={open}
-				aria-controls="pause-list-panel"
+				aria-controls={panelId}
 			>
 				<span class="flex items-center gap-3">
 					<span class="icon-chip bg-pause/15 text-pause">
@@ -54,66 +63,66 @@
 		</div>
 	{/if}
 
-	{#if open}
-		<div id="pause-list-panel" class="mt-4 space-y-2.5">
-			{#if pauses.length === 0}
-				<p class="text-base-content/65 py-3 text-center text-sm">
-					{editable
-						? 'No pauses yet. Click the map to add a rest stop.'
-						: 'No pauses planned for this trip.'}
-				</p>
-			{:else}
-				{#each pauses as pause, i (i)}
-					<div class="border-pause/30 bg-pause/10 rounded-xl border p-3">
-						<div class="flex items-center justify-between gap-3">
-							<div class="min-w-0 flex-1">
-								<div class="text-sm font-semibold">Pause {i + 1}</div>
-								<div class="text-base-content/65 mt-0.5 text-xs tabular-nums">
-									{pause.distanceKm.toFixed(1)} km
-								</div>
-							</div>
-
-							<div class="flex items-center gap-2">
-								{#if onUpdateDuration}
-									<label class="input input-sm w-20 gap-1">
-										<span class="sr-only">Pause {i + 1} duration in minutes</span>
-										<input
-											type="number"
-											min="1"
-											max="120"
-											aria-label={`Pause ${i + 1} duration in minutes`}
-											value={pause.durationMinutes}
-											oninput={(e) => {
-												const val = parseInt(e.currentTarget.value);
-												if (!isNaN(val)) {
-													onUpdateDuration(i, Math.min(120, Math.max(1, val)));
-												}
-											}}
-											class="w-full text-center text-sm"
-										/>
-										<span class="text-base-content/60 text-xs">min</span>
-									</label>
-								{:else}
-									<span class="badge badge-warning badge-soft badge-sm">
-										{pause.durationMinutes} min
-									</span>
-								{/if}
-
-								{#if onRemove}
-									<button
-										type="button"
-										onclick={() => onRemove(i)}
-										class="btn btn-ghost btn-sm btn-square min-h-10 min-w-10"
-										aria-label={`Remove pause ${i + 1}`}
-									>
-										<IconDelete class="text-base-content/70 size-4" aria-hidden="true" />
-									</button>
-								{/if}
+	<div id={panelId} hidden={!open} class="mt-4 space-y-2.5">
+		{#if sortedPauses.length === 0}
+			<p class="text-base-content/70 py-3 text-center text-sm">
+				{editable
+					? 'No pauses yet. Select the map or enter a distance to add a rest stop.'
+					: 'No pauses planned for this trip.'}
+			</p>
+		{:else}
+			{#each sortedPauses as pause, i (pause)}
+				{@const index = indexOfPause(pause)}
+				<div class="border-pause/30 bg-pause/10 rounded-xl border p-3">
+					<div class="flex items-center justify-between gap-3">
+						<div class="min-w-0 flex-1">
+							<div class="text-sm font-semibold">Pause {i + 1}</div>
+							<div class="text-base-content/70 mt-0.5 text-xs tabular-nums">
+								{pause.distanceKm.toFixed(1)} km
 							</div>
 						</div>
+
+						<div class="flex items-center gap-2">
+							{#if onUpdateDuration}
+								<label class="input input-sm w-20 gap-1">
+									<span class="sr-only">Pause {i + 1} duration in minutes</span>
+									<input
+										type="number"
+										min="1"
+										max="120"
+										value={pause.durationMinutes}
+										onchange={(e) => {
+											const val = parseInt(e.currentTarget.value);
+											const clamped = isNaN(val)
+												? pause.durationMinutes
+												: Math.min(120, Math.max(1, val));
+											e.currentTarget.value = String(clamped);
+											onUpdateDuration(index, clamped);
+										}}
+										class="w-full text-center text-sm"
+									/>
+									<span class="text-base-content/60 text-xs">min</span>
+								</label>
+							{:else}
+								<span class="badge badge-warning badge-soft badge-sm">
+									{pause.durationMinutes} min
+								</span>
+							{/if}
+
+							{#if onRemove}
+								<button
+									type="button"
+									onclick={() => onRemove(index)}
+									class="btn btn-ghost btn-sm btn-square"
+									aria-label={`Remove pause ${i + 1}`}
+								>
+									<IconDelete class="text-base-content/70 size-4" aria-hidden="true" />
+								</button>
+							{/if}
+						</div>
 					</div>
-				{/each}
-			{/if}
-		</div>
-	{/if}
+				</div>
+			{/each}
+		{/if}
+	</div>
 </div>

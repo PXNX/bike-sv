@@ -1,6 +1,4 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
-	import { resolve } from '$app/paths';
 	import { parseGPX, type ParsedGPX } from '#lib/domain/gpx';
 	import { pointAtDistance } from '#lib/domain/geo';
 	import { createSpeedFactor } from '#lib/domain/pacing';
@@ -26,6 +24,7 @@
 	import TripOverview from '#lib/components/TripOverview.svelte';
 	import IconMap from '~icons/fluent/map-20-regular';
 	import IconUpload from '~icons/fluent/arrow-upload-20-regular';
+	import IconShare from '~icons/fluent/share-20-regular';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import RideSummary from '#lib/components/RideSummary.svelte';
 	import RideAlerts from '#lib/components/RideAlerts.svelte';
@@ -62,6 +61,8 @@
 	let loading = $state(false);
 	let saving = $state(false);
 	let errorMessage = $state('');
+	let errorSource = $state<'upload' | 'analysis' | 'save' | null>(null);
+	let newPauseKm = $state(0);
 	let showPauses = $state(true);
 	let showTrips = $state(false);
 	let showClothing = $state(false);
@@ -81,13 +82,6 @@
 	);
 
 	let tripEndTime = $derived.by(() => (analysis ? analysis.plan.arrival : null));
-
-	// The same grade-adjusted speed model for the local plan, the departure
-	// comparison and the analysis, so their ETAs agree.
-	function speedFactorFor(parsed: ParsedGPX | null) {
-		return parsed ? createSpeedFactor(parsed.points, parsed.cumulativeKm) : undefined;
-	}
-	let speedFactorAt = $derived(speedFactorFor(gpxData));
 
 	let departures = $derived.by(() => {
 		if (!gpxData || !tripStartDateTime || !weather) return [];
@@ -117,16 +111,28 @@
 	async function handleFileUpload(e: Event) {
 		const target = e.target as HTMLInputElement;
 		const file = target.files?.[0];
-		if (!file) return;
+		if (file) await loadFile(file);
+		// Reset the input so choosing the same file again fires `change`.
+		target.value = '';
+	}
 
+	async function loadFile(file: File) {
 		errorMessage = '';
+		errorSource = null;
+		loading = false;
+		const run = ++latestRun;
 
 		try {
+			const replacing = Boolean(gpxData);
 			const parsed = parseGPX(await file.text());
+			if (run !== latestRun) return;
 			if (parsed.points.length === 0) throw new Error('No track points found in this GPX file');
 
 			gpxFile = file;
 			gpxData = parsed;
+			pauses = [];
+			isPublic = false;
+			newPauseKm = Math.round((parsed.totalDistanceKm / 2) * 10) / 10;
 
 			// A new route invalidates the previous analysis and its cached weather.
 			weatherCache.clear();
@@ -134,20 +140,22 @@
 			weather = null;
 			analysis = null;
 
-			tripName = file.name.replace('.gpx', '');
-			const now = new Date();
-			// Local date, not UTC: toISOString() would show yesterday east of UTC.
-			startDate = now.toLocaleDateString('sv-SE');
-			startTime = now.toTimeString().slice(0, 5);
+			if (!replacing) {
+				tripName = file.name.replace(/\.gpx$/i, '');
+				const now = new Date();
+				// Local date, not UTC: toISOString() would show yesterday east of UTC.
+				startDate = now.toLocaleDateString('sv-SE');
+				startTime = now.toTimeString().slice(0, 5);
+			}
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : 'Could not read the GPX file';
-		} finally {
-			// Reset the input so choosing the same file again fires `change`.
-			target.value = '';
+			errorSource = 'upload';
 		}
 	}
 
 	function resetTrip() {
+		latestRun++;
+		loading = false;
 		gpxFile = null;
 		gpxData = null;
 		pauses = [];
@@ -156,6 +164,13 @@
 		analyzedKey = '';
 		weatherCache.clear();
 		errorMessage = '';
+		errorSource = null;
+		tripName = '';
+		startDate = '';
+		startTime = '';
+		averageSpeed = DEFAULT_AVERAGE_SPEED_KMH;
+		isPublic = false;
+		newPauseKm = 0;
 	}
 
 	function addPause(lat: number, lon: number, distanceKm: number) {
@@ -165,7 +180,17 @@
 			lat,
 			lon
 		};
-		pauses = [...pauses, { distanceKm, durationMinutes: 15, point }];
+		pauses = [...pauses, { distanceKm, durationMinutes: 15, point }].toSorted(
+			(a, b) => a.distanceKm - b.distanceKm
+		);
+	}
+
+	function addPauseAtDistance(distanceKm: number) {
+		if (!gpxData) return;
+		const clamped = Math.min(Math.max(distanceKm, 0), gpxData.totalDistanceKm);
+		const point = pointAtDistance(gpxData.points, gpxData.cumulativeKm, clamped);
+		if (!point) return;
+		addPause(point.lat, point.lon, clamped);
 	}
 
 	function removePause(index: number) {
@@ -181,23 +206,27 @@
 		startTime = timeInputValue(departure);
 	}
 
-	function weatherKey(end: Date): string {
-		if (!gpxData || !tripStartDateTime) return '';
-		const mid = gpxData.points[Math.floor(gpxData.points.length / 2)];
+	function weatherKey(gpx: ParsedGPX, start: Date, end: Date): string {
+		const mid = gpx.points[Math.floor(gpx.points.length / 2)];
 		return [
 			mid.lat.toFixed(2),
 			mid.lon.toFixed(2),
-			tripStartDateTime.toISOString().slice(0, 10),
+			start.toISOString().slice(0, 13),
 			end.toISOString().slice(0, 10)
 		].join(':');
 	}
 
-	function loadWeather(key: string, start: Date, end: Date): Promise<RouteWeather> {
+	function loadWeather(
+		key: string,
+		lat: number,
+		lon: number,
+		start: Date,
+		end: Date
+	): Promise<RouteWeather> {
 		const cached = weatherCache.get(key);
 		if (cached) return cached;
 
-		const mid = gpxData!.points[Math.floor(gpxData!.points.length / 2)];
-		const promise = fetchRouteWeather(mid.lat, mid.lon, start, end);
+		const promise = fetchRouteWeather(lat, lon, start, end);
 		weatherCache.set(key, promise);
 		// A failed request must not stay cached, or retrying would never refetch.
 		promise.catch(() => weatherCache.delete(key));
@@ -207,18 +236,24 @@
 	async function runAnalysis() {
 		if (!gpxData || !tripStartDateTime) return;
 
+		const gpx = gpxData;
+		const start = tripStartDateTime;
+		const currentPauses = pauses.slice();
+		const speed = averageSpeed;
 		const run = ++latestRun;
 		loading = true;
 		errorMessage = '';
+		errorSource = null;
 
 		try {
+			const factor = createSpeedFactor(gpx.points, gpx.cumulativeKm);
 			const plan = planTrip(
-				gpxData.totalDistanceKm,
-				tripStartDateTime,
-				pauses,
-				averageSpeed,
-				gpxData.points.at(-1),
-				speedFactorAt ? { speedFactorAt } : undefined
+				gpx.totalDistanceKm,
+				start,
+				currentPauses,
+				speed,
+				gpx.points.at(-1),
+				factor ? { speedFactorAt: factor } : undefined
 			);
 
 			// Fetch the whole day: the departure comparison needs the hours after
@@ -227,22 +262,32 @@
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity
 			const forecastEnd = new Date(plan.arrival);
 			forecastEnd.setHours(23, 59, 59, 999);
-			const fetched = await loadWeather(weatherKey(forecastEnd), tripStartDateTime, forecastEnd);
+			const mid = gpx.points[Math.floor(gpx.points.length / 2)];
+			const fetched = await loadWeather(
+				weatherKey(gpx, start, forecastEnd),
+				mid.lat,
+				mid.lon,
+				start,
+				forecastEnd
+			);
 			if (run !== latestRun) return; // a newer edit superseded this run
 
 			weather = fetched;
 			analysis = analyzeTrip({
-				gpx: gpxData,
-				startTime: tripStartDateTime,
-				pauses,
-				averageSpeedKmh: averageSpeed,
+				gpx,
+				startTime: start,
+				pauses: currentPauses,
+				averageSpeedKmh: speed,
 				weather: fetched.weather,
 				sun: fetched.sun
 			});
 		} catch (err) {
 			if (run !== latestRun) return;
 			console.error('Error analyzing trip:', err);
+			weather = null;
+			analysis = null;
 			errorMessage = err instanceof Error ? err.message : 'Error analyzing trip';
+			errorSource = 'analysis';
 		} finally {
 			if (run === latestRun) loading = false;
 		}
@@ -253,6 +298,7 @@
 
 		saving = true;
 		errorMessage = '';
+		errorSource = null;
 
 		try {
 			const formData = new FormData();
@@ -284,6 +330,7 @@
 			await followActionRedirect(response);
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : 'Could not save the trip';
+			errorSource = 'save';
 		} finally {
 			saving = false;
 		}
@@ -291,11 +338,26 @@
 
 	// Recompute whenever an input changes; pauses are debounced while editing.
 	$effect(() => {
-		if (!gpxData || !tripStartDateTime) return;
+		if (!gpxData) return;
+
+		if (!tripStartDateTime) {
+			latestRun++;
+			loading = false;
+			analyzedKey = '';
+			analysis = null;
+			weather = null;
+			return;
+		}
 
 		const key = `${tripStartDateTime.toISOString()}_${averageSpeed}_${pauses.length}_${pauses.map((p) => `${p.distanceKm}_${p.durationMinutes}`).join('_')}`;
 		if (key === analyzedKey) return;
 		analyzedKey = key;
+
+		// Invalidate any in-flight request immediately, before the debounce fires.
+		latestRun++;
+		loading = true;
+		errorMessage = '';
+		errorSource = null;
 
 		const timeoutId = setTimeout(runAnalysis, 350);
 		return () => clearTimeout(timeoutId);
@@ -306,27 +368,29 @@
 	<title>Plan a trip | Bike Trip Weather Analyzer</title>
 </svelte:head>
 
+<!-- Announce the finished analysis only; a loading text would re-announce on every edit. -->
+<div class="sr-only" role="status" aria-live="polite">
+	{#if analysis}
+		{formatAnalysisAnnouncement(analysis)}
+	{/if}
+</div>
+
 <div class="page-container space-y-5 py-6 md:py-8" aria-busy={loading || saving}>
 	<header>
 		<p class="eyebrow">Planner</p>
-		<h1 class="mt-1 text-2xl font-bold tracking-tight md:text-3xl">Plan a Trip</h1>
+		<h1 class="mt-1 text-2xl font-bold tracking-tight md:text-3xl">Plan a trip</h1>
 		<p class="text-base-content/70 mt-1.5 max-w-2xl text-sm">
 			Upload a GPX route, set your start time and check the weather along the way.
 		</p>
 	</header>
 
-	<!-- Announce the finished analysis only; a loading text would re-announce on every edit. -->
-	<div class="sr-only" role="status" aria-live="polite">
-		{#if analysis}
-			{formatAnalysisAnnouncement(analysis)}
-		{/if}
-	</div>
-
 	{#if errorMessage}
 		<div class="alert alert-error alert-soft text-sm" role="alert">
 			<span class="min-w-0 flex-1">{errorMessage}</span>
-			{#if gpxData}
+			{#if errorSource === 'analysis' && gpxData}
 				<button type="button" class="btn btn-sm btn-ghost" onclick={runAnalysis}>Retry</button>
+			{:else if errorSource === 'save' && gpxData}
+				<button type="button" class="btn btn-sm btn-ghost" onclick={saveTrip}>Retry save</button>
 			{/if}
 		</div>
 	{/if}
@@ -344,6 +408,7 @@
 					{saving}
 					onSave={saveTrip}
 					onFileUpload={handleFileUpload}
+					onFileDrop={loadFile}
 				/>
 
 				<section class="surface surface-body" aria-labelledby="quick-tips-title">
@@ -360,11 +425,11 @@
 							<span class="icon-chip bg-primary/10 text-primary size-7 rounded-lg">
 								<IconMap class="size-4" aria-hidden="true" />
 							</span>
-							<span>Tap the map after upload to add rest stops.</span>
+							<span>Select the map or enter a distance to add rest stops.</span>
 						</li>
 						<li class="flex items-start gap-2.5">
 							<span class="icon-chip bg-primary/10 text-primary size-7 rounded-lg">
-								<IconMap class="size-4" aria-hidden="true" />
+								<IconShare class="size-4" aria-hidden="true" />
 							</span>
 							<span>Save your plan to revisit it or share a link.</span>
 						</li>
@@ -372,13 +437,12 @@
 				</section>
 			</div>
 
-			<aside class="space-y-4">
+			<aside class="space-y-4" aria-label="Saved trips">
 				{#if data.trips.length > 0}
 					<SavedTripsList
 						trips={data.trips}
 						expanded={showTrips}
 						onToggle={() => (showTrips = !showTrips)}
-						onTripClick={(id) => goto(resolve('/(authorized)/trips/[id]', { id }))}
 					/>
 				{:else}
 					<EmptyState />
@@ -393,7 +457,6 @@
 				hasElevation={gpxData.elevation.hasElevation}
 				arrival={analysis.plan.arrival}
 				alertsCount={analysis.alerts.length}
-				gradeAdjusted={analysis.gradeAdjusted}
 			/>
 		{/if}
 
@@ -401,164 +464,164 @@
 			<progress class="progress progress-primary w-full" aria-label="Analyzing route"></progress>
 		{/if}
 
+		<!-- Map stays pinned on wide screens; all cards below share one DOM/visual order. -->
 		<div
-			class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]"
+			class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]"
 		>
-			<!-- Left column -->
-			<div class="contents lg:block lg:space-y-4">
-				<div class="order-2 lg:sticky lg:top-20 lg:order-none">
-					<section class="surface surface-body">
-						<div class="flex flex-wrap items-center gap-3">
-							<span class="icon-chip bg-primary/10 text-primary">
-								<IconMap class="size-5" aria-hidden="true" />
-							</span>
-							<h2 class="section-title">Route Map</h2>
-							<span class="text-base-content/60 ml-auto text-xs">Tap the map to add pauses</span>
-						</div>
-						<div
-							class="border-base-300 mt-4 h-[300px] overflow-hidden rounded-xl border md:h-[420px]"
-						>
-							<TripMap
-								points={gpxData.points}
-								cumulativeKm={gpxData.cumulativeKm}
-								bounds={gpxData.bounds}
-								{pauses}
-								onPauseAdd={addPause}
-							/>
-						</div>
-					</section>
+			<section class="surface surface-body lg:sticky lg:top-20">
+				<div class="flex flex-wrap items-center gap-3">
+					<span class="icon-chip bg-primary/10 text-primary">
+						<IconMap class="size-5" aria-hidden="true" />
+					</span>
+					<h2 class="section-title">Route map</h2>
+					<span class="text-base-content/60 ml-auto text-xs">
+						Select the map or enter a distance
+					</span>
 				</div>
-
-				<div class="order-5 lg:order-none">
-					<PauseList
-						{pauses}
-						expanded={showPauses}
-						onToggle={() => (showPauses = !showPauses)}
-						onRemove={removePause}
-						onUpdateDuration={updatePauseDuration}
-					/>
-				</div>
-
-				<div class="order-6 lg:order-none">
-					<ElevationProfile
+				<div class="border-base-300 mt-4 h-[300px] overflow-hidden rounded-xl border md:h-[420px]">
+					<TripMap
 						points={gpxData.points}
 						cumulativeKm={gpxData.cumulativeKm}
-						elevation={gpxData.elevation}
+						bounds={gpxData.bounds}
+						{pauses}
+						onPauseAdd={addPause}
 					/>
 				</div>
-
-				<div class="order-7 lg:order-none">
-					{#if analysis}
-						<RouteConditions conditions={analysis.conditions} wind={analysis.wind} />
-					{:else if loading}
-						<div class="surface surface-body" aria-hidden="true">
-							<div class="skeleton h-32 w-full"></div>
-						</div>
-					{/if}
-				</div>
-
-				<div class="order-12 lg:order-none">
-					{#if weather && weather.weather.length > 0}
-						<WeatherForecast
-							weatherData={weather.weather}
-							expanded={showWeather}
-							onToggle={() => (showWeather = !showWeather)}
+				<form
+					class="border-base-300 mt-3 flex flex-wrap items-end gap-2 border-t pt-3"
+					onsubmit={(e) => {
+						e.preventDefault();
+						addPauseAtDistance(newPauseKm);
+					}}
+				>
+					<label class="min-w-0 flex-1 text-xs font-medium" for="pause-distance">
+						Add pause at distance (km)
+						<input
+							id="pause-distance"
+							type="number"
+							min="0"
+							max={gpxData.totalDistanceKm}
+							step="0.1"
+							bind:value={newPauseKm}
+							class="input input-sm mt-1 w-full"
 						/>
-					{:else if loading}
-						<div class="surface surface-body" aria-hidden="true">
-							<div class="skeleton h-28 w-full"></div>
-						</div>
-					{/if}
-				</div>
-			</div>
+					</label>
+					<button type="submit" class="btn btn-outline btn-sm">Add pause</button>
+				</form>
+			</section>
 
-			<!-- Right rail -->
-			<div class="contents lg:block lg:space-y-4">
-				<div class="order-1 lg:order-none">
-					<TripUploadForm
-						{gpxData}
-						bind:tripName
-						bind:startDate
-						bind:startTime
-						bind:averageSpeed
-						bind:isPublic
-						{saving}
-						onSave={saveTrip}
-						onFileUpload={handleFileUpload}
-						onReset={resetTrip}
-					/>
-				</div>
+			<div class="min-w-0 space-y-4">
+				<TripUploadForm
+					{gpxData}
+					bind:tripName
+					bind:startDate
+					bind:startTime
+					bind:averageSpeed
+					bind:isPublic
+					{saving}
+					onSave={saveTrip}
+					onFileUpload={handleFileUpload}
+					onFileDrop={loadFile}
+					onReset={resetTrip}
+				/>
 
 				{#if analysis}
-					<div class="order-3 lg:order-none">
-						<RideSummary
-							plan={analysis.plan}
-							sunTimes={weather?.sun ?? null}
-							gradeAdjusted={analysis.gradeAdjusted}
-						/>
-					</div>
-					<div class="order-4 lg:order-none">
-						<RideAlerts
-							alerts={analysis.alerts}
-							rainWindows={analysis.rainWindows}
-							hasForecast={analysis.windowWeather.length > 0}
-						/>
-					</div>
-					<div class="order-8 lg:order-none">
-						<DepartureComparison options={departures} onSelect={selectDeparture} />
-					</div>
-					{#if weather?.sun && tripEndTime && tripStartDateTime}
-						<div class="order-9 lg:order-none">
-							<SunChart
-								sunTimes={weather.sun}
-								tripStart={tripStartDateTime}
-								tripEnd={tripEndTime}
-							/>
-						</div>
-					{/if}
-					{#if clothingRecs.length > 0}
-						<div class="order-10 lg:order-none">
-							<ClothingRecommendations
-								recommendations={clothingRecs}
-								expanded={showClothing}
-								onToggle={() => (showClothing = !showClothing)}
-							/>
-						</div>
-					{/if}
-					{#if tripStartDateTime}
-						<div class="order-11 lg:order-none">
-							<TripTimeline
-								segments={analysis.plan.segments}
-								{pauses}
-								tripStart={tripStartDateTime}
-								expanded={showTimeline}
-								onToggle={() => (showTimeline = !showTimeline)}
-							/>
-						</div>
-					{/if}
+					<RideSummary
+						plan={analysis.plan}
+						sunTimes={weather?.sun ?? null}
+						tripStart={tripStartDateTime}
+					/>
+					<RideAlerts
+						alerts={analysis.alerts}
+						rainWindows={analysis.rainWindows}
+						hasForecast={analysis.windowWeather.length > 0}
+					/>
 				{:else if loading}
-					<div class="surface order-3 space-y-3 p-4 lg:order-none" aria-hidden="true">
+					<div class="surface surface-body space-y-3" aria-hidden="true">
 						<div class="skeleton h-28 w-full"></div>
 						<div class="skeleton h-24 w-full"></div>
-						<div class="skeleton h-28 w-full"></div>
 					</div>
 				{:else}
-					<div class="surface surface-body order-3 lg:order-none">
+					<div class="surface surface-body">
 						<p class="text-base-content/70 text-sm">
-							Set a start date and time to see the ride plan and weather.
+							{#if errorSource === 'analysis'}
+								The ride plan could not be updated. Use Retry above or adjust the settings.
+							{:else if !tripStartDateTime}
+								Set a start date and time to see the ride plan and weather.
+							{:else}
+								The ride plan will appear here once the analysis finishes.
+							{/if}
 						</p>
 					</div>
 				{/if}
 
-				{#if data.trips.length > 0}
-					<div class="order-13 lg:order-none">
-						<SavedTripsList
-							trips={data.trips}
-							expanded={showTrips}
-							onToggle={() => (showTrips = !showTrips)}
-							onTripClick={(id) => goto(resolve('/(authorized)/trips/[id]', { id }))}
-						/>
+				<PauseList
+					{pauses}
+					expanded={showPauses}
+					onToggle={() => (showPauses = !showPauses)}
+					onRemove={removePause}
+					onUpdateDuration={updatePauseDuration}
+				/>
+
+				<ElevationProfile
+					points={gpxData.points}
+					cumulativeKm={gpxData.cumulativeKm}
+					elevation={gpxData.elevation}
+				/>
+
+				{#if analysis}
+					<RouteConditions conditions={analysis.conditions} wind={analysis.wind} />
+				{:else if loading}
+					<div class="surface surface-body" aria-hidden="true">
+						<div class="skeleton h-28 w-full"></div>
 					</div>
+				{/if}
+
+				{#if weather && weather.weather.length > 0}
+					<WeatherForecast
+						weatherData={weather.weather}
+						expanded={showWeather}
+						onToggle={() => (showWeather = !showWeather)}
+					/>
+				{:else if loading}
+					<div class="surface surface-body" aria-hidden="true">
+						<div class="skeleton h-24 w-full"></div>
+					</div>
+				{/if}
+
+				{#if analysis}
+					<DepartureComparison
+						options={departures}
+						selected={tripStartDateTime ?? undefined}
+						onSelect={selectDeparture}
+					/>
+					{#if weather?.sun && tripEndTime && tripStartDateTime}
+						<SunChart sunTimes={weather.sun} tripStart={tripStartDateTime} tripEnd={tripEndTime} />
+					{/if}
+					{#if clothingRecs.length > 0}
+						<ClothingRecommendations
+							recommendations={clothingRecs}
+							expanded={showClothing}
+							onToggle={() => (showClothing = !showClothing)}
+						/>
+					{/if}
+					{#if tripStartDateTime}
+						<TripTimeline
+							segments={analysis.plan.segments}
+							{pauses}
+							tripStart={tripStartDateTime}
+							expanded={showTimeline}
+							onToggle={() => (showTimeline = !showTimeline)}
+						/>
+					{/if}
+				{/if}
+
+				{#if data.trips.length > 0}
+					<SavedTripsList
+						trips={data.trips}
+						expanded={showTrips}
+						onToggle={() => (showTrips = !showTrips)}
+					/>
 				{/if}
 			</div>
 		</div>

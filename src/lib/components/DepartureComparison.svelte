@@ -5,10 +5,16 @@
 
 	interface Props {
 		options: DepartureOption[];
+		selected?: Date;
 		onSelect?: (departure: Date) => void;
 	}
 
-	let { options, onSelect }: Props = $props();
+	let { options, selected, onSelect }: Props = $props();
+
+	function isSelected(departure: Date): boolean {
+		if (!selected) return false;
+		return Math.abs(selected.getTime() - departure.getTime()) < 60_000;
+	}
 </script>
 
 <div class="surface surface-body @container">
@@ -25,17 +31,19 @@
 	</div>
 
 	{#if options.length === 0}
-		<p class="text-base-content/70 mt-3 text-sm">
-			Departure options appear after the forecast is loaded.
-		</p>
+		<p class="text-base-content/70 mt-3 text-sm">No forecast data for this departure window.</p>
 	{:else}
 		<div class="mt-4 grid grid-cols-2 gap-2 @sm:grid-cols-3">
 			{#each options as option (option.departure.getTime())}
+				{@const active = isSelected(option.departure)}
 				<button
 					type="button"
+					aria-pressed={active}
 					class="flex flex-col items-start gap-1 rounded-xl border px-3 py-2.5 text-left transition-colors {option.recommended
 						? 'border-success/50 bg-success/10 hover:bg-success/15'
-						: 'border-base-300 bg-base-200/40 hover:border-primary/40 hover:bg-base-200'}"
+						: 'border-base-300 bg-base-200/40 hover:border-primary/40 hover:bg-base-200'} {active
+						? 'ring-primary ring-2'
+						: ''}"
 					onclick={() => onSelect?.(option.departure)}
 				>
 					<span class="flex w-full items-center justify-between gap-2">
@@ -63,6 +71,6 @@
 				</button>
 			{/each}
 		</div>
-		<p class="text-base-content/60 mt-3 text-xs">Tap a time to plan with it.</p>
+		<p class="text-base-content/60 mt-3 text-xs">Select a time to plan with it.</p>
 	{/if}
 </div>

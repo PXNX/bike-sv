@@ -43,6 +43,15 @@
 		return X_MIN + ((time.getTime() - dayStart.getTime()) / dayDuration) * (X_MAX - X_MIN);
 	}
 
+	// Rides that cross midnight extend past the day; clamp them to the chart.
+	function xForClamped(time: Date): number {
+		const t = Math.min(
+			Math.max(time.getTime(), dayStart.getTime()),
+			dayStart.getTime() + dayDuration
+		);
+		return X_MIN + ((t - dayStart.getTime()) / dayDuration) * (X_MAX - X_MIN);
+	}
+
 	const sunriseX = $derived(xFor(sunTimes.sunrise));
 	const sunsetX = $derived(xFor(sunTimes.sunset));
 
@@ -54,11 +63,10 @@
 
 	// Trip bar coordinates
 	const tripBar = $derived.by(() => {
-		const startX = xFor(tripStart);
-		const endX = xFor(tripEnd);
-		const width = Math.max(endX - startX, 2);
+		const startX = xForClamped(tripStart);
+		const endX = Math.max(xForClamped(tripEnd), startX + 2);
 
-		return { startX, endX, width };
+		return { startX, endX, width: endX - startX };
 	});
 
 	// Determine trip phase for styling
