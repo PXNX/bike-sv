@@ -16,9 +16,20 @@
 		metrics.requests.total > 0 ? metrics.requests.errors / metrics.requests.total : 0
 	);
 	const hitRate = $derived(Math.round(metrics.weather.hitRate * 100));
-	const maxTripsPerDay = $derived(
-		Math.max(1, ...data.tripsPerDay.map((entry) => Number(entry.value)))
-	);
+	const weekTrips = $derived.by(() => {
+		const counts = new Map(data.tripsPerDay.map((entry) => [entry.day, Number(entry.value)]));
+		const now = new Date();
+		return Array.from({ length: 7 }, (_, i) => {
+			const day = new Date(
+				Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (6 - i))
+			)
+				.toISOString()
+				.slice(0, 10);
+			return { day, value: counts.get(day) ?? 0 };
+		});
+	});
+	const hasWeekTrips = $derived(weekTrips.some((entry) => entry.value > 0));
+	const maxTripsPerDay = $derived(Math.max(1, ...weekTrips.map((entry) => entry.value)));
 
 	const summaryCards = $derived([
 		{
@@ -216,11 +227,11 @@
 
 			<section class="surface surface-body" aria-labelledby="saved-title">
 				<h2 id="saved-title" class="section-title">Trips saved · last 7 days</h2>
-				{#if data.tripsPerDay.length === 0}
+				{#if !hasWeekTrips}
 					<p class="text-base-content/70 mt-3 text-sm">No trips saved this week.</p>
 				{:else}
 					<ul class="mt-3 space-y-2.5">
-						{#each data.tripsPerDay as entry (entry.day)}
+						{#each weekTrips as entry (entry.day)}
 							<li class="flex items-center gap-3 text-sm">
 								<time
 									class="text-base-content/70 w-12 shrink-0 font-mono text-xs"
@@ -234,7 +245,7 @@
 								>
 									<div
 										class="bg-primary h-full rounded-full"
-										style="width: {(Number(entry.value) / maxTripsPerDay) * 100}%"
+										style="width: {(entry.value / maxTripsPerDay) * 100}%"
 									></div>
 								</div>
 								<span class="w-6 text-right font-semibold tabular-nums">

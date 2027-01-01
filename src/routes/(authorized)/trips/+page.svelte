@@ -21,10 +21,7 @@
 
 	import TripUploadForm from '#lib/components/TripUploadForm.svelte';
 	import TripMap from '#lib/components/TripMap.svelte';
-	import TripOverview from '#lib/components/TripOverview.svelte';
 	import IconMap from '~icons/fluent/map-20-regular';
-	import IconUpload from '~icons/fluent/arrow-upload-20-regular';
-	import IconShare from '~icons/fluent/share-20-regular';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import RideSummary from '#lib/components/RideSummary.svelte';
 	import RideAlerts from '#lib/components/RideAlerts.svelte';
@@ -397,45 +394,18 @@
 
 	{#if !gpxData}
 		<div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-			<div class="space-y-4">
-				<TripUploadForm
-					{gpxData}
-					bind:tripName
-					bind:startDate
-					bind:startTime
-					bind:averageSpeed
-					bind:isPublic
-					{saving}
-					onSave={saveTrip}
-					onFileUpload={handleFileUpload}
-					onFileDrop={loadFile}
-				/>
-
-				<section class="surface surface-body" aria-labelledby="quick-tips-title">
-					<p class="eyebrow">Quick tips</p>
-					<h2 id="quick-tips-title" class="section-title mt-1">Before you upload</h2>
-					<ul class="text-base-content/70 mt-3 grid gap-3 text-sm sm:grid-cols-3">
-						<li class="flex items-start gap-2.5">
-							<span class="icon-chip bg-primary/10 text-primary size-7 rounded-lg">
-								<IconUpload class="size-4" aria-hidden="true" />
-							</span>
-							<span>Use a GPX route from any GPS app or route planner.</span>
-						</li>
-						<li class="flex items-start gap-2.5">
-							<span class="icon-chip bg-primary/10 text-primary size-7 rounded-lg">
-								<IconMap class="size-4" aria-hidden="true" />
-							</span>
-							<span>Select the map or enter a distance to add rest stops.</span>
-						</li>
-						<li class="flex items-start gap-2.5">
-							<span class="icon-chip bg-primary/10 text-primary size-7 rounded-lg">
-								<IconShare class="size-4" aria-hidden="true" />
-							</span>
-							<span>Save your plan to revisit it or share a link.</span>
-						</li>
-					</ul>
-				</section>
-			</div>
+			<TripUploadForm
+				{gpxData}
+				bind:tripName
+				bind:startDate
+				bind:startTime
+				bind:averageSpeed
+				bind:isPublic
+				{saving}
+				onSave={saveTrip}
+				onFileUpload={handleFileUpload}
+				onFileDrop={loadFile}
+			/>
 
 			<aside class="space-y-4" aria-label="Saved trips">
 				{#if data.trips.length > 0}
@@ -450,16 +420,6 @@
 			</aside>
 		</div>
 	{:else}
-		{#if analysis}
-			<TripOverview
-				distanceKm={gpxData.totalDistanceKm}
-				ascentM={gpxData.elevation.gain}
-				hasElevation={gpxData.elevation.hasElevation}
-				arrival={analysis.plan.arrival}
-				alertsCount={analysis.alerts.length}
-			/>
-		{/if}
-
 		{#if loading}
 			<progress class="progress progress-primary w-full" aria-label="Analyzing route"></progress>
 		{/if}
@@ -474,8 +434,9 @@
 						<IconMap class="size-5" aria-hidden="true" />
 					</span>
 					<h2 class="section-title">Route map</h2>
-					<span class="text-base-content/60 ml-auto text-xs">
-						Select the map or enter a distance
+					<span class="text-base-content/60 ml-auto text-xs tabular-nums">
+						{gpxData.totalDistanceKm.toFixed(1)} km{#if gpxData.elevation.hasElevation}
+							· {Math.round(gpxData.elevation.gain)} m climb{/if}
 					</span>
 				</div>
 				<div class="border-base-300 mt-4 h-[300px] overflow-hidden rounded-xl border md:h-[420px]">
@@ -487,8 +448,11 @@
 						onPauseAdd={addPause}
 					/>
 				</div>
+				<p class="border-base-300 text-base-content/60 mt-3 border-t pt-3 text-xs">
+					Select the map to add a pause, or enter a distance below.
+				</p>
 				<form
-					class="border-base-300 mt-3 flex flex-wrap items-end gap-2 border-t pt-3"
+					class="mt-2 flex flex-wrap items-end gap-2"
 					onsubmit={(e) => {
 						e.preventDefault();
 						addPauseAtDistance(newPauseKm);

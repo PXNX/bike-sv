@@ -230,14 +230,6 @@
 				</ul>
 			</div>
 		</div>
-
-		<div class="border-base-300 border-t">
-			<div
-				class="page-container text-base-content/70 flex flex-col gap-1 py-4 text-xs sm:flex-row sm:items-center sm:justify-between"
-			>
-				<p>Built for planning rides around the weather.</p>
-			</div>
-		</div>
 	</footer>
 </div>
 

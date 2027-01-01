@@ -51,7 +51,7 @@
 </script>
 
 <form
-	class="surface surface-body"
+	class="surface surface-body min-w-0"
 	onsubmit={(e) => {
 		e.preventDefault();
 		if (canSave && !saving) onSave();
@@ -212,7 +212,7 @@
 				class="btn btn-primary btn-sm min-h-10 w-full gap-2"
 			>
 				<IconSave class="size-4" aria-hidden="true" />
-				{saving ? 'Saving…' : 'Save Trip'}
+				{saving ? 'Saving…' : 'Save trip'}
 			</button>
 		{/if}
 	</div>

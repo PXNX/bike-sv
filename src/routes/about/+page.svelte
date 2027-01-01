@@ -50,10 +50,9 @@
 
 <div class="page-container-narrow py-8 md:py-12">
 	<header class="mb-8">
-		<p class="eyebrow">Bike Trip Weather Analyzer</p>
-		<h1 class="mt-1 text-3xl font-bold tracking-tight md:text-4xl">About</h1>
+		<h1 class="text-3xl font-bold tracking-tight md:text-4xl">About</h1>
 		<p class="text-base-content/70 mt-2 max-w-2xl text-base leading-relaxed">
-			Weather-aware planning for bike trips: route, forecast, daylight and gear in one place.
+			What the app does, how it works, and who provides the data.
 		</p>
 	</header>
 
@@ -65,15 +64,11 @@
 			<h2 class="section-title mt-4">What is this?</h2>
 			<div class="text-base-content/80 mt-3 space-y-3 text-sm leading-relaxed">
 				<p>
-					Bike Trip Weather Analyzer helps you plan a ride around the weather. Upload a GPX route
-					from your GPS app or route planner and the app shows the route on a map, the hourly
-					weather along it for your planned start time, a sun timeline, and clothing recommendations
-					for the conditions.
+					Bike Trip Weather Analyzer plans a ride around the weather. Upload a GPX route and see it
+					on a cycling map with hourly weather along the route, a sun timeline, ride alerts and
+					clothing advice.
 				</p>
-				<p>
-					You can add rest stops (pauses) with their duration, and save or share the finished trip
-					for later.
-				</p>
+				<p>Add rest stops with their duration, then save the trip or share a public link.</p>
 			</div>
 		</section>
 
@@ -102,10 +97,7 @@
 			<span class="icon-chip bg-primary/10 text-primary">
 				<IconIcons class="size-5" aria-hidden="true" />
 			</span>
-			<div>
-				<h2 class="section-title">Credits</h2>
-				<p class="text-base-content/70 mt-0.5 text-sm">This app is built on open projects.</p>
-			</div>
+			<h2 class="section-title">Credits</h2>
 		</div>
 		<ul class="mt-4 grid gap-3 sm:grid-cols-2">
 			{#each credits as credit (credit.name)}

@@ -1,6 +1,4 @@
 <script lang="ts">
-	import IconShield from '~icons/fluent/shield-checkmark-20-regular';
-
 	const sections = [
 		{ id: 'coverage', label: 'What this policy covers' },
 		{ id: 'data', label: 'Data we process' },
@@ -21,27 +19,19 @@
 
 <div class="page-container py-8 md:py-12">
 	<div class="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
-		<aside class="hidden lg:sticky lg:top-24 lg:block" aria-label="Privacy policy sidebar">
-			<p class="eyebrow">Legal</p>
-			<nav aria-label="Privacy policy sections" class="mt-3 hidden space-y-1 text-sm lg:block">
-				{#each sections as section (section.id)}
-					<a
-						class="text-base-content/70 hover:bg-base-300/60 hover:text-base-content block rounded-lg px-3 py-2 transition-colors"
-						href={`#${section.id}`}
-					>
-						{section.label}
-					</a>
-				{/each}
-			</nav>
-			<div
-				class="border-base-300 bg-base-200/50 mt-4 hidden items-center gap-2 rounded-xl border p-3 text-xs lg:flex"
-			>
-				<IconShield class="text-success size-4 shrink-0" aria-hidden="true" />
-				<span class="text-base-content/70">
-					Your routes stay in your browser until you save a trip.
-				</span>
-			</div>
-		</aside>
+		<nav
+			aria-label="Privacy policy sections"
+			class="text-sm max-lg:hidden lg:sticky lg:top-24 lg:block"
+		>
+			{#each sections as section (section.id)}
+				<a
+					class="text-base-content/70 hover:bg-base-300/60 hover:text-base-content block rounded-lg px-3 py-2 transition-colors"
+					href={`#${section.id}`}
+				>
+					{section.label}
+				</a>
+			{/each}
+		</nav>
 
 		<article class="surface surface-body min-w-0">
 			<details class="surface surface-body mb-4 lg:hidden">
@@ -88,7 +78,7 @@
 				</ul>
 				<p>
 					Uploaded GPX files are parsed in your browser. Nothing is stored on the server unless you
-					press “Save Trip”.
+					press “Save trip”.
 				</p>
 
 				<h2 id="why">3. Why we process it</h2>

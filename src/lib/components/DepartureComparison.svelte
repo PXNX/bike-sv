@@ -22,12 +22,7 @@
 		<span class="icon-chip bg-primary/10 text-primary">
 			<IconCalendar class="size-5" aria-hidden="true" />
 		</span>
-		<h2 class="section-title">Best Time to Leave</h2>
-		{#if options.length > 0}
-			<span class="text-base-content/60 ml-auto text-xs">
-				{options.length === 1 ? '1 option' : `${options.length} options`}
-			</span>
-		{/if}
+		<h2 class="section-title">Best time to leave</h2>
 	</div>
 
 	{#if options.length === 0}

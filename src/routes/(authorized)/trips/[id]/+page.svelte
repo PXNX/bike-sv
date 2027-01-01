@@ -20,7 +20,6 @@
 	import { getClothingRecommendations } from '#lib/utils/clothing';
 	import { followActionRedirect } from '#lib/utils/actions';
 	import type { TripMapProps } from '#lib/components/TripMap.svelte';
-	import TripOverview from '#lib/components/TripOverview.svelte';
 	import ElevationProfile from '#lib/components/ElevationProfile.svelte';
 	import RideSummary from '#lib/components/RideSummary.svelte';
 	import RideAlerts from '#lib/components/RideAlerts.svelte';
@@ -40,6 +39,7 @@
 	import IconCalendar from '~icons/fluent/calendar-20-regular';
 	import IconClock from '~icons/fluent/clock-20-regular';
 	import IconRuler from '~icons/fluent/ruler-20-regular';
+	import IconMountain from '~icons/fluent/mountain-trail-20-regular';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -523,6 +523,12 @@
 					<IconRuler class="text-primary size-4" aria-hidden="true" />
 					{gpxData.totalDistanceKm.toFixed(1)} km
 				</span>
+				{#if gpxData.elevation.hasElevation}
+					<span class="flex items-center gap-1.5">
+						<IconMountain class="text-accent size-4" aria-hidden="true" />
+						{Math.round(gpxData.elevation.gain)} m climb
+					</span>
+				{/if}
 			{/if}
 			{#if !loading}
 				<span>{pauses.length} {pauses.length === 1 ? 'pause' : 'pauses'}</span>
@@ -648,16 +654,6 @@
 			</div>
 		</div>
 	{:else if gpxData}
-		{#if analysis}
-			<TripOverview
-				distanceKm={gpxData.totalDistanceKm}
-				ascentM={gpxData.elevation.gain}
-				hasElevation={gpxData.elevation.hasElevation}
-				arrival={analysis.plan.arrival}
-				alertsCount={analysis.alerts.length}
-			/>
-		{/if}
-
 		<!-- Map stays pinned on wide screens; all cards share one DOM and visual order. -->
 		<div
 			class="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px]"
