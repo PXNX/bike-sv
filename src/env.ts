@@ -6,6 +6,5 @@ export const variables = defineEnvVars({
 	DATABASE_URL: { static: true },
 	GOOGLE_CLIENT_ID: { static: true },
 	GOOGLE_CLIENT_SECRET: { static: true },
-	GOOGLE_REDIRECT_URI: { static: true },
-	APP_URL: { static: true }
+	GOOGLE_REDIRECT_URI: { static: true }
 });

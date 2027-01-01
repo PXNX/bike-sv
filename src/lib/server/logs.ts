@@ -1,4 +1,3 @@
-import { APP_URL } from '$app/env/private';
 import type { RequestEvent } from '@sveltejs/kit';
 
 export async function log(statusCode: number, event: RequestEvent) {
@@ -27,7 +26,7 @@ export async function log(statusCode: number, event: RequestEvent) {
 		if (referer) {
 			const refererUrl = await new URL(referer);
 			const refererHostname = refererUrl.hostname;
-			if (refererHostname === 'localhost' || refererHostname === APP_URL) {
+			if (refererHostname === 'localhost' || refererHostname === event.url.hostname) {
 				referer = refererUrl.pathname;
 			}
 		} else {
