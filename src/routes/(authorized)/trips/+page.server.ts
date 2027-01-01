@@ -2,7 +2,6 @@
 import { db } from '#lib/server/db';
 import { trips, pauses } from '#lib/server/schema';
 import { desc, eq } from 'drizzle-orm';
-import { nanoid } from 'nanoid';
 import { fail, redirect } from '@sveltejs/kit';
 import * as v from 'valibot';
 import type { Actions, PageServerLoad } from './$types';
@@ -87,7 +86,7 @@ const tripIdSchema = v.object({
 
 function toPauseRows(tripId: string, pausesList: v.InferOutput<typeof pauseSchema>[]) {
 	return pausesList.map((p) => ({
-		id: nanoid(),
+		id: crypto.randomUUID(),
 		tripId,
 		lat: p.lat,
 		lon: p.lon,
@@ -108,7 +107,7 @@ export const actions = {
 		}
 
 		const { name, gpxData, startTime, pauses: pausesList, isPublic } = parsed.output;
-		const tripId = nanoid();
+		const tripId = crypto.randomUUID();
 
 		await db.transaction(async (tx) => {
 			await tx.insert(trips).values({
@@ -204,7 +203,7 @@ export const actions = {
 		}
 
 		const tripPauses = await db.select().from(pauses).where(eq(pauses.tripId, trip.id));
-		const copyId = nanoid();
+		const copyId = crypto.randomUUID();
 		const copySuffix = ' (copy)';
 		const copyName = `${trip.name.slice(0, 120 - copySuffix.length)}${copySuffix}`;
 
