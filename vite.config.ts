@@ -37,7 +37,12 @@ export default defineConfig({
 
 	server: {
 		allowedHosts: true,
-		port: 3011
+		port: 3011,
+		watch: {
+			ignored: (path) =>
+				/[\\/](node_modules|\.git|build|dist|\.vercel)[\\/]/.test(path) ||
+				(path.includes('.svelte-kit') && !path.includes('paraglide'))
+		}
 	},
 
 	// Ship the newest syntax to modern browsers instead of downleveling.
