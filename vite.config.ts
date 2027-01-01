@@ -2,7 +2,8 @@ import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import tailwindcss from '@tailwindcss/vite';
 import { withPwa } from '@vite-pwa/sveltekit';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
-import adapter from '@sveltejs/adapter-vercel';
+import adapterVercel from '@sveltejs/adapter-vercel';
+import adapterBun from '@sveltejs/adapter-bun';
 import { defineConfig } from 'vite';
 import Icons from 'unplugin-icons/vite';
 
@@ -16,7 +17,9 @@ export default defineConfig({
 		withPwa(
 			{
 				preprocess: [vitePreprocess()],
-				adapter: adapter()
+				adapter: process.env.VERCEL
+					? adapterVercel({ runtime: 'bun1.x' })
+					: adapterBun({ buildOptions: { compile: { aot: true } } })
 			},
 			// static/manifest.json is the single source of truth for the web manifest
 			{ manifest: false }
